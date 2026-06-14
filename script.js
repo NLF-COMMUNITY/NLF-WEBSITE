@@ -286,7 +286,8 @@ document.getElementById("registrationForm").addEventListener("submit", function 
             baptized: getRadio("personalBaptized"),
             baptismDate: document.getElementById("personalBaptismDate").value,
             baptismChurch: document.getElementById("personalBaptismChurch").value,
-            baptismPastor: document.getElementById("personalBaptismPastor").value
+            baptismPastor: document.getElementById("personalBaptismPastor").value,
+            anniversary: document.getElementById("anniversary") ? document.getElementById("anniversary").value : ""
         },
         spouse: null,
         children: []
