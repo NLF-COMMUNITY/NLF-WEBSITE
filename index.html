@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Member Registration</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <a href="home.html" class="back-btn" style="text-decoration: none;">← Back to Home</a>
+        
+        <div class="form-header">
+            <h2>Member Registration</h2>
+            <p>Please fill out your family details below.</p>
+        </div>
+
+        <form id="registrationForm">
+
+            <div class="section">
+                <h3>Personal Information</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>Name *</label><input type="text" id="name" required></div>
+                    <div class="form-group"><label>Email *</label><input type="email" id="email" required></div>
+
+
+                    <div class="form-group">
+    <label>Contact Number *</label>
+    <div class="input-with-prefix">
+        <span class="prefix">+91</span>
+        <input type="tel" id="contact" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10" title="Please enter exactly 10 digits" required>
+    </div>
+</div>
+
+<div class="form-group">
+    <label>WhatsApp Number</label>
+    <div class="input-with-prefix">
+        <span class="prefix">+91</span>
+        <input type="tel" id="whatsapp" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10" title="Please enter exactly 10 digits">
+    </div>
+    <label class="checkbox-label" style="display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: normal; cursor: pointer; color: var(--text-muted);">
+        <input type="checkbox" id="sameAsContact" style="width: auto;"> Same as Contact Number
+    </label>
+</div>
+
+                    <div class="form-group"><label>Date of Birth *</label><input type="date" id="dob" required></div>
+                    <div class="form-group">
+                        <label>Gender *</label>
+                        <select id="gender" required>
+                            <option value="">Select Gender</option>
+                            <option>Male</option>
+                            <option>Female</option>
+                        </select>
+                    </div>
+                    <div class="form-group full-width"><label>Occupation</label><input type="text" id="occupation"></div>
+                    <div class="form-group full-width"><label>Address *</label><textarea id="address" rows="3" required></textarea></div>
+                </div>
+
+                <div class="form-group toggle-group mt-4">
+                    <label>Are you Married?</label>
+                    <div class="toggle-pills">
+                        <input type="radio" name="married" id="mar_yes" value="yes">
+                        <label for="mar_yes">Yes</label>
+                        <input type="radio" name="married" id="mar_no" value="no" checked>
+                        <label for="mar_no">No</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="spouseSection">
+                <h3>Spouse Details</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>Spouse Name *</label><input type="text" id="wifeName"></div>
+                    <div class="form-group"><label>Birthday *</label><input type="date" id="wifeBirthday"></div>
+                    <div class="form-group"><label>Anniversary Date *</label><input type="date" id="anniversary"></div>
+                    <div class="form-group">
+                        <label>Profession *</label>
+                        <select id="wifeProfession">
+                            <option value="">Select Profession</option>
+                            <option value="homemaker">Homemaker</option>
+                            <option value="student">Student</option>
+                            <option value="employed">Employed</option>
+                            <option value="business">Business</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group full-width" id="wifeProfessionOtherContainer">
+                        <label>Please Specify</label><input type="text" id="wifeProfessionOther">
+                    </div>
+                </div>
+
+                <div class="spiritual-box">
+                    <div class="form-group toggle-group">
+                        <label>Accepted Jesus?</label>
+                        <div class="toggle-pills">
+                            <input type="radio" name="wifeAcceptedJesus" id="w_acc_yes" value="yes">
+                            <label for="w_acc_yes">Yes</label>
+                            <input type="radio" name="wifeAcceptedJesus" id="w_acc_no" value="no" checked>
+                            <label for="w_acc_no">No</label>
+                        </div>
+                    </div>
+                    <div id="wifeSalvationContainer" class="form-grid nested-grid">
+                        <div class="form-group"><label>Year of Salvation</label><input type="number" id="wifeSalvationYear"></div>
+                        <div class="form-group"><label>Church / Place</label><input type="text" id="wifeSalvationPlace"></div>
+                        <div class="form-group full-width"><label>Testimony (Optional)</label><textarea id="wifeTestimony" rows="2"></textarea></div>
+                    </div>
+
+                    <div class="form-group toggle-group mt-3">
+                        <label>Baptized?</label>
+                        <div class="toggle-pills">
+                            <input type="radio" name="wifeBaptized" id="w_bap_yes" value="yes">
+                            <label for="w_bap_yes">Yes</label>
+                            <input type="radio" name="wifeBaptized" id="w_bap_no" value="no" checked>
+                            <label for="w_bap_no">No</label>
+                        </div>
+                    </div>
+                    <div id="wifeBaptismContainer" class="form-grid nested-grid">
+                        <div class="form-group"><label>Baptism Date</label><input type="date" id="wifeBaptismDate"></div>
+                        <div class="form-group"><label>Church Name</label><input type="text" id="wifeBaptismChurch"></div>
+                        <div class="form-group"><label>Pastor Name</label><input type="text" id="wifeBaptismPastor"></div>
+                    </div>
+                </div>
+
+                <div class="form-group toggle-group mt-4">
+                    <label>Do you have kids?</label>
+                    <div class="toggle-pills">
+                        <input type="radio" name="kids" id="kids_yes" value="yes">
+                        <label for="kids_yes">Yes</label>
+                        <input type="radio" name="kids" id="kids_no" value="no" checked>
+                        <label for="kids_no">No</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="childrenSection">
+                <h3>Children Details</h3>
+                <div id="childrenContainer">
+                    </div>
+                <button type="button" id="addChild" class="secondary-btn">+ Add Child</button>
+            </div>
+
+            <div class="section">
+                <h3>Personal Spiritual Details</h3>
+                <div class="spiritual-box">
+                    <div class="form-group toggle-group">
+                        <label>Accepted Jesus?</label>
+                        <div class="toggle-pills">
+                            <input type="radio" name="personalAccepted" id="p_acc_yes" value="yes">
+                            <label for="p_acc_yes">Yes</label>
+                            <input type="radio" name="personalAccepted" id="p_acc_no" value="no" checked>
+                            <label for="p_acc_no">No</label>
+                        </div>
+                    </div>
+                    <div id="personalSalvationContainer" class="form-grid nested-grid">
+                        <div class="form-group"><label>Year of Salvation</label><input type="number" id="personalSalvationYear"></div>
+                        <div class="form-group"><label>Church / Place</label><input type="text" id="personalSalvationPlace"></div>
+                        <div class="form-group full-width"><label>Testimony (Optional)</label><textarea id="personalTestimony" rows="2"></textarea></div>
+                    </div>
+
+                    <div class="form-group toggle-group mt-3">
+                        <label>Baptized?</label>
+                        <div class="toggle-pills">
+                            <input type="radio" name="personalBaptized" id="p_bap_yes" value="yes">
+                            <label for="p_bap_yes">Yes</label>
+                            <input type="radio" name="personalBaptized" id="p_bap_no" value="no" checked>
+                            <label for="p_bap_no">No</label>
+                        </div>
+                    </div>
+                    <div id="personalBaptismContainer" class="form-grid nested-grid">
+                        <div class="form-group"><label>Baptism Date</label><input type="date" id="personalBaptismDate"></div>
+                        <div class="form-group"><label>Church Name</label><input type="text" id="personalBaptismChurch"></div>
+                        <div class="form-group"><label>Pastor Name</label><input type="text" id="personalBaptismPastor"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="submit-section">
+                <button type="submit" class="primary-btn large-btn">Submit Registration</button>
+            </div>
+        </form>
+    </div>
+    <div id="successModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-icon">🎉</div>
+            <h2 id="modalTitle">Hallelujah!</h2>
+            <p id="modalMessage">Your family has been successfully registered.</p>
+            <button id="modalCloseBtn" class="primary-btn">Return to Home</button>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
