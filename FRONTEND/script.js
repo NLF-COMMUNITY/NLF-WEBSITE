@@ -125,6 +125,14 @@ addChildButton.addEventListener("click", () => {
             <div class="form-group"><label>Name *</label><input type="text" class="childName" required></div>
             <div class="form-group"><label>Birthday *</label><input type="date" class="childBirthday" required></div>
             <div class="form-group">
+                <label>Gender *</label>
+                <select class="childGender" required>
+                    <option value="">Select</option>
+                    <option>Male</option>
+                    <option>Female</option>
+                </select>
+            </div>
+            <div class="form-group">
                 <label>Current Status *</label>
                 <select class="childStatus" required>
                     <option value="">Select</option>
@@ -243,14 +251,14 @@ function updateChildNumbers() {
     const cards = document.querySelectorAll(".child-card");
     childCount = cards.length;
     cards.forEach((card, index) => {
-        card.querySelector("h3").textContent = `Child ${index + 1}`;
+        card.querySelector("h4").textContent = `Child ${index + 1}`;
     });
 }
 
 // ==========================================
 // FORM SUBMISSION & DATA GATHERING
 // ==========================================
-const API_URL = "https://script.google.com/macros/s/AKfycbxGmg31JVaqY3GwTJ9_OHwVymD0XLBmZRvMi7k5217-Ti-HbTpGBRjTK6fk7gOfsb2E/exec"; // <-- Paste URL here
+const API_URL = "http://localhost:8000/api/register"; 
 
 document.getElementById("registrationForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -268,48 +276,47 @@ document.getElementById("registrationForm").addEventListener("submit", function 
     };
 
     // 1. Gather Personal Data
+    // Note: Structure must match RegistrationPayload in schemas.py
     const formData = {
-        personal: {
-            name: document.getElementById("name").value,
-            email: document.getElementById("email").value,
-            contact: document.getElementById("contact").value,
-            whatsapp: document.getElementById("whatsapp").value,
-            dob: document.getElementById("dob").value,
-            gender: document.getElementById("gender").value,
-            occupation: document.getElementById("occupation").value,
-            address: document.getElementById("address").value,
-            married: getRadio("married"),
-            acceptedJesus: getRadio("personalAccepted"),
-            salvationYear: document.getElementById("personalSalvationYear").value,
-            salvationPlace: document.getElementById("personalSalvationPlace").value,
-            testimony: document.getElementById("personalTestimony").value,
-            baptized: getRadio("personalBaptized"),
-            baptismDate: document.getElementById("personalBaptismDate").value,
-            baptismChurch: document.getElementById("personalBaptismChurch").value,
-            baptismPastor: document.getElementById("personalBaptismPastor").value,
-            anniversary: document.getElementById("anniversary") ? document.getElementById("anniversary").value : ""
+        name: document.getElementById("name").value,
+        email: document.getElementById("email").value,
+        contact: document.getElementById("contact").value,
+        whatsapp: document.getElementById("whatsapp").value || null,
+        dob: document.getElementById("dob").value,
+        gender: document.getElementById("gender").value,
+        occupation: document.getElementById("occupation").value || null,
+        address: document.getElementById("address").value,
+        is_married: getRadio("married") === "yes",
+        spiritual: {
+            accepted_jesus: getRadio("personalAccepted") === "yes",
+            salvation_year: parseInt(document.getElementById("personalSalvationYear").value) || null,
+            salvation_place: document.getElementById("personalSalvationPlace").value || null,
+            testimony: document.getElementById("personalTestimony").value || null,
+            baptized: getRadio("personalBaptized") === "yes",
+            baptism_date: document.getElementById("personalBaptismDate").value || null,
+            baptism_church: document.getElementById("personalBaptismChurch").value || null,
+            baptism_pastor: document.getElementById("personalBaptismPastor").value || null
         },
         spouse: null,
         children: []
     };
 
     // 2. Gather Spouse Data (if applicable)
-    if (formData.personal.married === "yes") {
-        let prof = document.getElementById("wifeProfession").value;
-        if (prof === "other") prof = document.getElementById("wifeProfessionOther").value;
-
+    if (formData.is_married) {
         formData.spouse = {
             name: document.getElementById("wifeName").value,
-            birthday: document.getElementById("wifeBirthday").value,
-            profession: prof,
-            acceptedJesus: getRadio("wifeAcceptedJesus"),
-            salvationYear: document.getElementById("wifeSalvationYear").value,
-            salvationPlace: document.getElementById("wifeSalvationPlace").value,
-            testimony: document.getElementById("wifeTestimony").value,
-            baptized: getRadio("wifeBaptized"),
-            baptismDate: document.getElementById("wifeBaptismDate").value,
-            baptismChurch: document.getElementById("wifeBaptismChurch").value,
-            baptismPastor: document.getElementById("wifeBaptismPastor").value
+            dob: document.getElementById("wifeBirthday").value,
+            anniversary: document.getElementById("anniversary").value || null,
+            profession: document.getElementById("wifeProfession").value,
+            profession_other: document.getElementById("wifeProfessionOther").value || null,
+            accepted_jesus: getRadio("wifeAcceptedJesus") === "yes",
+            salvation_year: parseInt(document.getElementById("wifeSalvationYear").value) || null,
+            salvation_place: document.getElementById("wifeSalvationPlace").value || null,
+            testimony: document.getElementById("wifeTestimony").value || null,
+            baptized: getRadio("wifeBaptized") === "yes",
+            baptism_date: document.getElementById("wifeBaptismDate").value || null,
+            baptism_church: document.getElementById("wifeBaptismChurch").value || null,
+            baptism_pastor: document.getElementById("wifeBaptismPastor").value || null
         };
     }
 
@@ -322,38 +329,31 @@ document.getElementById("registrationForm").addEventListener("submit", function 
             
             formData.children.push({
                 name: card.querySelector(".childName").value,
-                birthday: card.querySelector(".childBirthday").value,
-                status: card.querySelector(".childStatus").value,
-                schoolName: card.querySelector(".schoolName") ? card.querySelector(".schoolName").value : "",
-                schoolClass: card.querySelector(".schoolClass") ? card.querySelector(".schoolClass").value : "",
-                collegeName: card.querySelector(".collegeName") ? card.querySelector(".collegeName").value : "",
-                collegeCourse: card.querySelector(".collegeCourse") ? card.querySelector(".collegeCourse").value : "",
-                collegeYear: card.querySelector(".collegeYear") ? card.querySelector(".collegeYear").value : "",
-                companyName: card.querySelector(".companyName") ? card.querySelector(".companyName").value : "",
-                acceptedJesus: getRadio(`childAccepted_${childNum}`),
-                salvationYear: card.querySelector(".childSalvationYear") ? card.querySelector(".childSalvationYear").value : "",
-                salvationPlace: card.querySelector(".childSalvationPlace") ? card.querySelector(".childSalvationPlace").value : "",
-                testimony: card.querySelector(".childTestimony") ? card.querySelector(".childTestimony").value : "",
-                baptized: getRadio(`childBaptized_${childNum}`),
-                baptismDate: card.querySelector(".childBaptismDate") ? card.querySelector(".childBaptismDate").value : "",
-                baptismChurch: card.querySelector(".childBaptismChurch") ? card.querySelector(".childBaptismChurch").value : "",
-                baptismPastor: card.querySelector(".childBaptismPastor") ? card.querySelector(".childBaptismPastor").value : ""
+                dob: card.querySelector(".childBirthday").value,
+                gender: card.querySelector(".childGender").value,
+                accepted_jesus: getRadio(`childAccepted_${childNum}`) === "yes",
+                salvation_year: parseInt(card.querySelector(".childSalvationYear").value) || null,
+                salvation_place: card.querySelector(".childSalvationPlace").value || null,
+                testimony: card.querySelector(".childTestimony").value || null,
+                baptized: getRadio(`childBaptized_${childNum}`) === "yes",
+                baptism_date: card.querySelector(".childBaptismDate").value || null,
+                baptism_church: card.querySelector(".childBaptismChurch").value || null,
+                baptism_pastor: card.querySelector(".childBaptismPastor").value || null
             });
         });
     }
 
-    // 4. SEND TO GOOGLE APPS SCRIPT
-    // 4. SEND TO GOOGLE APPS SCRIPT
+    // 4. SEND TO FASTAPI BACKEND
     fetch(API_URL, {
         method: "POST",
         headers: {
-            "Content-Type": "text/plain;charset=utf-8"
+            "Content-Type": "application/json"
         },
         body: JSON.stringify(formData)
     })
     .then(res => res.json())
     .then(data => {
-        if (data.success) {
+        if (data.status === "success") {
             // Show custom success modal
             document.getElementById("registrationForm").reset();
             document.getElementById("modalMessage").textContent = data.message;
