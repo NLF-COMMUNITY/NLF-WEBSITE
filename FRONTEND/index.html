@@ -4,11 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Welcome to New Life Fellowship Church App. Register, view the church calendar, and RSVP for the fellowship lunch.">
-    <meta name="theme-color" content="#4F46E5">
+    <meta name="theme-color" content="#6366f1">
     <title>NLF Chennai | Church Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        const savedTheme = localStorage.getItem("nlf_theme") || "light";
+        if (savedTheme === "dark") {
+            document.documentElement.classList.add("dark");
+        } else {
+            document.documentElement.classList.remove("dark");
+        }
+    </script>
 </head>
-<body class="landing-body">
+<body class="landing-body font-inter">
 
     <!-- Premium Glassmorphic Navigation -->
     <nav class="navbar">
@@ -19,6 +31,10 @@
                 <a href="home.html?tab=register" class="nav-link">Registration</a>
                 <a href="home.html?tab=calendar" class="nav-link">Calendar</a>
                 <a href="home.html?tab=rsvp" class="nav-link">Fellowship RSVP</a>
+                <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle theme">
+                    <i data-lucide="sun" class="sun-icon"></i>
+                    <i data-lucide="moon" class="moon-icon"></i>
+                </button>
             </div>
         </div>
     </nav>
@@ -30,21 +46,24 @@
             <p class="subtitle"> Chennai</p>
             <p class="hero-tagline">A place to grow in faith, connect with family, and serve our community together.</p>
             <div class="hero-actions">
-                <a href="home.html?tab=register" class="primary-btn ripple">Register Family</a>
-                <a href="home.html?tab=rsvp" class="secondary-btn-outline">Fellowship RSVP</a>
+                <a href="home.html?tab=register" class="primary-btn">Register Member</a>
+                <a href="home.html?tab=rsvp" class="secondary-btn-outline">Join Fellowship</a>
             </div>
         </div>
     </header>
 
     <!-- Interactive Live Dashboard Widgets -->
-    <main class="dashboard-container">
+    <main class="dashboard-container container">
         <h2 class="section-title">Church Dashboard</h2>
-        
+
         <div class="dashboard-grid">
             <!-- Event Highlight Widget -->
             <div class="dashboard-card widget-card">
-                <div class="card-badge">HIGHLIGHT</div>
-                <h3>Upcoming Church Schedule</h3>
+                <div class="card-header">
+                    <div class="card-badge">HIGHLIGHT</div>
+                    <i data-lucide="calendar-days" class="card-icon"></i>
+                </div>
+                <h3>Upcoming Services</h3>
                 <div id="upcomingEventsWidget" class="widget-list">
                     <p class="loading-placeholder">Fetching schedule...</p>
                 </div>
@@ -53,8 +72,11 @@
 
             <!-- Fellowship RSVP Count Widget -->
             <div class="dashboard-card widget-card">
-                <div class="card-badge success">FELLOWSHIP</div>
-                <h3>Fellowship Lunch RSVP</h3>
+                <div class="card-header">
+                    <div class="card-badge success">FELLOWSHIP</div>
+                    <i data-lucide="users" class="card-icon"></i>
+                </div>
+                <h3>Community RSVP</h3>
                 <p class="widget-desc">Join us this Saturday! Let us know if your family is attending to help us plan the food count.</p>
                 <div class="rsvp-metric">
                     <span id="rsvpHeadcount" class="metric-number">--</span>
@@ -69,22 +91,25 @@
 
         <section class="about-section">
             <div class="about-card">
-                <div class="icon-box">⛪</div>
+                <div class="icon-box"><i data-lucide="church"></i></div>
                 <h3>Our Mission</h3>
                 <p>To spread love, foster deep community connections, and support one another through life's journey. Registration helps us care for, connect, and support everyone effectively.</p>
             </div>
             <div class="about-card">
-                <div class="icon-box">📅</div>
+                <div class="icon-box"><i data-lucide="calendar-heart"></i></div>
                 <h3>Stay Connected</h3>
                 <p>Registering ensures your family's milestone events (birthdays and anniversaries) are automatically noted on our community calendar, keeping us connected.</p>
             </div>
         </section>
     </main>
 
-    <footer class="footer">
-        <p>&copy; 2026 New Life Fellowship Chennai. All Rights Reserved.</p>
+    <footer class="footer" style="padding: 20px; text-align: center; border-top: 1px solid var(--border); margin-top: 40px;">
+        <p>&copy; 2026 New Life Fellowship Chennai. All Rights Reserved. | <a href="admin.html" style="color:var(--primary); text-decoration:none; font-weight:600;">Admin Portal</a></p>
     </footer>
 
     <script type="module" src="/main.ts"></script>
+    <script>
+      lucide.createIcons();
+    </script>
 </body>
 </html>

@@ -90,6 +90,7 @@ class RegistrationPayload(BaseModel):
     name: str
     preferred_name: Optional[str] = None
     email: EmailStr
+    password: str
     contact: str = Field(..., pattern=r"^\d{10}$")
     phone_2: Optional[str] = Field(None, pattern=r"^\d{10}$")
     whatsapp: Optional[str] = Field(None, pattern=r"^\d{10}$")
@@ -128,3 +129,7 @@ class CalendarEventSchema(BaseModel):
     guest_preacher: Optional[str] = None
     guest_testimony: Optional[str] = None
     communion: bool = False
+
+class AdminLoginSchema(BaseModel):
+    email: str
+    password: str

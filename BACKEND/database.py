@@ -1,8 +1,26 @@
 # Import Necessary Libraries
 import pymysql
 from pymysql.cursors import DictCursor
+import bcrypt
 from contextlib import contextmanager
 from config import settings
+
+class BcryptPwdContext:
+    def hash(self, password: str) -> str:
+        pw_bytes = password.encode('utf-8')
+        salt = bcrypt.gensalt()
+        hashed = bcrypt.hashpw(pw_bytes, salt)
+        return hashed.decode('utf-8')
+
+    def verify(self, password: str, hashed_password: str) -> bool:
+        try:
+            pw_bytes = password.encode('utf-8')
+            hashed_bytes = hashed_password.encode('utf-8')
+            return bcrypt.checkpw(pw_bytes, hashed_bytes)
+        except Exception:
+            return False
+
+pwd_context = BcryptPwdContext()
 
 # Get Database Connection
 def get_db_connection(include_db=True):
@@ -48,6 +66,7 @@ def init_db():
                     name VARCHAR(255) NOT NULL,
                     preferred_name VARCHAR(255),
                     email VARCHAR(255) NOT NULL UNIQUE,
+                    password_hash VARCHAR(255) NOT NULL,
                     contact VARCHAR(20) NOT NULL,
                     phone_2 VARCHAR(20),
                     whatsapp VARCHAR(20),
@@ -70,6 +89,26 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB;
             """)
+
+            # 1.5 Admins Table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS admins (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    name VARCHAR(255) NOT NULL,
+                    email VARCHAR(255) NOT NULL UNIQUE,
+                    password_hash VARCHAR(255) NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB;
+            """)
+
+            # Insert default admin if not exists
+            cursor.execute("SELECT id FROM admins LIMIT 1")
+            if not cursor.fetchone():
+                default_pw = pwd_context.hash("admin123")
+                cursor.execute(
+                    "INSERT INTO admins (name, email, password_hash) VALUES (%s, %s, %s)",
+                    ("Super Admin", "admin@nlf.com", default_pw)
+                )
 
             # 2. Spouses Table (Expanded)
             cursor.execute("""

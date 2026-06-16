@@ -8,25 +8,48 @@ const CONFIG = {
     TIMEOUT: 12000
 };
 
+const Auth = {
+    getToken: () => localStorage.getItem("nlf_token"),
+    getUser: () => JSON.parse(localStorage.getItem("nlf_user") || "null"),
+    saveSession: (token: string, user: any) => {
+        localStorage.setItem("nlf_token", token);
+        localStorage.setItem("nlf_user", JSON.stringify(user));
+    },
+    logout: () => {
+        localStorage.removeItem("nlf_token");
+        localStorage.removeItem("nlf_user");
+        window.location.href = "index.html";
+    }
+};
+
 const ApiService = {
+    _isProcessing: false,
+
     async get(endpoint: string): Promise<any> {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), CONFIG.TIMEOUT);
         try {
-            const response = await fetch(`${CONFIG.API_URL}${endpoint}`, { signal: controller.signal });
+            const response = await fetch(`${CONFIG.API_URL}${endpoint}`, { 
+                signal: controller.signal,
+                headers: { 'Accept': 'application/json' }
+            });
             if (!response.ok) throw new Error("Network response was not ok");
             return await response.json();
         } finally {
             clearTimeout(id);
         }
     },
+
     async post(endpoint: string, data: any): Promise<any> {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), CONFIG.TIMEOUT);
         try {
             const response = await fetch(`${CONFIG.API_URL}${endpoint}`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
                 body: JSON.stringify(data),
                 signal: controller.signal
             });
@@ -42,6 +65,15 @@ const ApiService = {
 // ==========================================
 // UTILITIES
 // ==========================================
+function setBtnLoading(btnId: string, isLoading: boolean, originalText: string = "Submit") {
+    const btn = document.getElementById(btnId) as HTMLButtonElement;
+    if (!btn) return;
+    btn.disabled = isLoading;
+    btn.innerHTML = isLoading 
+        ? `<span class="loader-spinner"></span> Processing...` 
+        : originalText;
+}
+
 function calculateAge(birthdayStr: string): number {
     if (!birthdayStr) return 0;
     const today = new Date();
@@ -99,8 +131,8 @@ async function initDashboardWidgets() {
                         <div class="widget-date">${new Date(e.event_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</div>
                         <div class="widget-details">
                             <strong>${e.title}</strong>
-                            ${e.preacher ? `<span class="widget-sub">Preacher: ${e.preacher}</span>` : ''}
-                            ${e.worship_leader ? `<span class="widget-sub">Worship: ${e.worship_leader}</span>` : ''}
+                            ${e.preacher ? `<span class="widget-sub">🎙 ${e.preacher}</span>` : ''}
+                            ${e.worship_leader ? `<span class="widget-sub">🎵 ${e.worship_leader}</span>` : ''}
                         </div>
                     </div>
                 `).join('');
@@ -135,7 +167,15 @@ async function initDashboardWidgets() {
 // ==========================================
 function switchTab(tabId: string) {
     
-    // Update active class in links
+    // Conditional Logic: Show Profile if logged in, else show Login
+    if (tabId === "profile" && !Auth.getUser()) {
+        tabId = "login";
+    }
+    if (tabId === "login" && Auth.getUser()) {
+        tabId = "profile";
+    }
+
+    // Update active class in links using modern iteration
     document.querySelectorAll(".nav-link").forEach(link => {
         link.classList.remove("active");
     });
@@ -153,10 +193,37 @@ function switchTab(tabId: string) {
     if (tabId === "calendar") {
         initCalendar();
     }
+    
+    if (tabId === "register") {
+        prefillRegistrationForm();
+    }
+
+    // Re-initialize icons for new content if needed
+    if ((window as any).lucide) {
+        (window as any).lucide.createIcons();
+    }
+}
+
+async function prefillRegistrationForm() {
+    const user = Auth.getUser();
+    if (!user) return;
+
+    try {
+        const data = await ApiService.get(`/auth/me?email=${user.email}`);
+        if (data) {
+            (document.getElementById("name") as HTMLInputElement).value = data.name || "";
+            (document.getElementById("email") as HTMLInputElement).value = data.email || "";
+            (document.getElementById("contact") as HTMLInputElement).value = data.contact || "";
+            (document.getElementById("dob") as HTMLInputElement).value = data.dob || "";
+            // Pre-fill more fields as needed...
+        }
+    } catch (err) {
+        console.error("Could not prefill form", err);
+    }
 }
 
 function initTabs() {
-    const tabs = ["register", "calendar", "rsvp"];
+    const tabs = ["register", "calendar", "rsvp", "profile", "login"];
     tabs.forEach(tab => {
         const link = document.getElementById(`tab-link-${tab}`);
         link?.addEventListener("click", (e) => {
@@ -587,6 +654,7 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
         name: getVal("name"),
         preferred_name: getVal("preferred_name") || null,
         email: getVal("email"),
+        password: getVal("reg_password"),
         contact: getVal("contact"),
         phone_2: getVal("phone_2") || null,
         whatsapp: getVal("whatsapp") || null,
@@ -714,12 +782,11 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
         };
     }
 
-    const regBtn = document.getElementById("submitRegBtn") as HTMLButtonElement;
-    if (regBtn) regBtn.disabled = true;
+    setBtnLoading("submitRegBtn", true, "Submit Registration");
 
     try {
         await ApiService.post("/register", payload);
-        showSuccessModal("Hallelujah!", "Your family registration has been successfully processed.");
+        showSuccessModal("Hallelujah!", "Your member registration has been successfully processed.");
         (document.getElementById("registrationForm") as HTMLFormElement | null)?.reset();
         const childCont = document.getElementById("childrenContainer");
         if (childCont) childCont.innerHTML = "";
@@ -727,7 +794,7 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
     } catch (err: any) {
         alert("❌ Registration Error: " + err.message);
     } finally {
-        if (regBtn) regBtn.disabled = false;
+        setBtnLoading("submitRegBtn", false, "Submit Registration");
     }
 });
 
@@ -1035,8 +1102,7 @@ document.getElementById("rsvpForm")?.addEventListener("submit", async (e) => {
         guest_family_count: guestFamily
     };
 
-    const submitBtn = document.getElementById("submitRsvpBtn") as HTMLButtonElement;
-    if (submitBtn) submitBtn.disabled = true;
+    setBtnLoading("submitRsvpBtn", true, "Submit Fellowship RSVP");
 
     try {
         await ApiService.post(`/rsvp?email=${encodeURIComponent(activeRsvpMemberEmail)}`, payload);
@@ -1044,9 +1110,44 @@ document.getElementById("rsvpForm")?.addEventListener("submit", async (e) => {
     } catch (err: any) {
         alert("Failed to submit RSVP: " + err.message);
     } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        setBtnLoading("submitRsvpBtn", false, "Submit Fellowship RSVP");
     }
 });
+
+// ==========================================
+// LOGIN LOGIC
+// ==========================================
+document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const contact = (document.getElementById("loginContact") as HTMLInputElement).value;
+    const password = (document.getElementById("loginPass") as HTMLInputElement).value;
+
+    try {
+        const res = await ApiService.post("/auth/login", { contact, password });
+        Auth.saveSession(res.access_token, res.user);
+        showSuccessModal("Welcome Back!", `Hello ${res.user.name}, you are now logged in.`);
+        updateAuthUI();
+        switchTab("profile");
+    } catch (err: any) {
+        alert("Login failed: " + err.message);
+    }
+});
+
+function updateAuthUI() {
+    const user = Auth.getUser();
+    const loginLink = document.getElementById("tab-link-login");
+    const profileLink = document.getElementById("tab-link-profile");
+    const nameDisplay = document.getElementById("profileNameDisplay");
+
+    if (user) {
+        if (loginLink) loginLink.style.display = "none";
+        if (profileLink) profileLink.style.display = "block";
+        if (nameDisplay) nameDisplay.textContent = user.name;
+    } else {
+        if (loginLink) loginLink.style.display = "block";
+        if (profileLink) profileLink.style.display = "none";
+    }
+}
 
 // ==========================================
 // PORTAL ROUTING / INITS
@@ -1060,6 +1161,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isHub) {
         initTabs();
         initRegistrationStepper();
+        updateAuthUI();
         showStep(1);
+    }
+
+    // 3. Theme Toggle Setup
+    const themeBtn = document.getElementById("theme-toggle");
+    if (themeBtn) {
+        themeBtn.addEventListener("click", () => {
+            const isDark = document.documentElement.classList.toggle("dark");
+            localStorage.setItem("nlf_theme", isDark ? "dark" : "light");
+        });
     }
 });

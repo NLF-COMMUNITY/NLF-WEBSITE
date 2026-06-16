@@ -5,3 +5,5 @@ cryptography
 pydantic
 python-dotenv
 pydantic[email]
+passlib
+bcrypt

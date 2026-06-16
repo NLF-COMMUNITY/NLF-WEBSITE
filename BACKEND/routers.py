@@ -1,11 +1,102 @@
-from fastapi import APIRouter, HTTPException, status
-from database import get_db
-from schemas import RegistrationPayload, CalendarEventSchema, FellowshipRsvpsSchema
+from fastapi import APIRouter, HTTPException, status, Header, Depends
+from database import get_db, pwd_context
+from schemas import RegistrationPayload, CalendarEventSchema, FellowshipRsvpsSchema, AdminLoginSchema
 from datetime import date, timedelta
 import pymysql
 
+def verify_admin_token(authorization: str = Header(None)):
+    if not authorization or not authorization.startswith("Bearer admin-token-"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized admin access"
+        )
+    
+    try:
+        admin_id = int(authorization.split("Bearer admin-token-")[1])
+    except (IndexError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin token format"
+        )
+    
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM admins WHERE id = %s", (admin_id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Admin session invalid or expired"
+                )
+
 # Create Router instance
 router = APIRouter()
+
+@router.post("/auth/login")
+def login(payload: dict):
+    contact = payload.get("contact")
+    password = payload.get("password")
+    
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, name, email, contact, password_hash FROM members WHERE contact = %s", (contact,))
+            user = cursor.fetchone()
+            
+            if not user or not pwd_context.verify(password, user['password_hash']):
+                raise HTTPException(status_code=401, detail="Invalid mobile number or password")
+            
+            # Remove password_hash from response
+            del user['password_hash']
+            
+            return {
+                "access_token": f"fake-jwt-token-{user['id']}",
+                "user": user
+            }
+
+@router.post("/auth/admin/login")
+def admin_login(payload: AdminLoginSchema):
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, name, email, password_hash FROM admins WHERE email = %s", (payload.email,))
+            admin = cursor.fetchone()
+            
+            if not admin or not pwd_context.verify(payload.password, admin['password_hash']):
+                raise HTTPException(status_code=401, detail="Invalid admin credentials")
+            
+            del admin['password_hash']
+            
+            return {
+                "access_token": f"admin-token-{admin['id']}",
+                "user": admin
+            }
+
+@router.get("/auth/me")
+def get_current_user(email: str):
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM members WHERE email = %s", (email,))
+            user = cursor.fetchone()
+            if not user:
+                raise HTTPException(status_code=404, detail="User not found")
+            return user
+
+@router.get("/admin/members", dependencies=[Depends(verify_admin_token)])
+def get_all_members():
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, name, email, contact, dob, is_married, created_at FROM members ORDER BY created_at DESC")
+            return cursor.fetchall()
+
+@router.get("/admin/rsvps", dependencies=[Depends(verify_admin_token)])
+def get_all_rsvps():
+    with get_db() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT r.*, m.name as member_name, m.contact 
+                FROM fellowship_rsvps r 
+                JOIN members m ON r.member_id = m.id
+                ORDER BY r.rsvp_date DESC
+            """)
+            return cursor.fetchall()
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_member(payload: RegistrationPayload):
@@ -20,18 +111,20 @@ def register_member(payload: RegistrationPayload):
                 )
 
             # 2. Insert member
+            hashed_password = pwd_context.hash(payload.password)
             insert_member_query = """
                 INSERT INTO members (
-                    name, preferred_name, email, contact, phone_2, whatsapp, dob, gender, occupation, address,
+                    name, preferred_name, email, password_hash, contact, phone_2, whatsapp, dob, gender, occupation, address,
                     address_door_no, address_house_no, address_flat_name, address_street_1, address_street_2,
                     address_area_1, address_area_2, address_pin, emergency_name, emergency_phone,
                     family_worship_willing, is_married
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """
             cursor.execute(insert_member_query, (
                 payload.name,
                 payload.preferred_name,
                 payload.email,
+                hashed_password,
                 payload.contact,
                 payload.phone_2,
                 payload.whatsapp,
