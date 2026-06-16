@@ -1,0 +1,12 @@
+# File to ignore the Large Files inside the GIT.
+
+# Ignore Virtual environment
+.venv/
+venv/
+env/
+
+# Ignore Python Cache
+__pycache__/
+
+# Node modules
+node_modules/

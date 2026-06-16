@@ -3,33 +3,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome | New Life Fellowship Community</title>
+    <meta name="description" content="Welcome to New Life Fellowship Church App. Register, view the church calendar, and RSVP for the fellowship lunch.">
+    <meta name="theme-color" content="#4F46E5">
+    <title>NLF Chennai | Church Portal</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="landing-body">
 
+    <!-- Premium Glassmorphic Navigation -->
     <nav class="navbar">
-        <div class="logo">NLF Community</div>
+        <div class="nav-container">
+            <a href="index.html" class="logo">NLF Chennai</a>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link active">Home</a>
+                <a href="home.html?tab=register" class="nav-link">Registration</a>
+                <a href="home.html?tab=calendar" class="nav-link">Calendar</a>
+                <a href="home.html?tab=rsvp" class="nav-link">Fellowship RSVP</a>
+            </div>
+        </div>
     </nav>
 
+    <!-- Glowing Hero Banner -->
     <header class="hero">
         <div class="hero-content">
-            <h1>Welcome Home.</h1>
-            <p>A place to grow in faith, connect with family, and serve the community together. We are so glad you are here.</p>
-            <a href="home.html" class="primary-btn pulse" style="display: inline-block; text-decoration: none;">New Member Registration</a>
+            <h1>New Life Fellowship</h1>
+            <p class="subtitle"> Chennai</p>
+            <p class="hero-tagline">A place to grow in faith, connect with family, and serve our community together.</p>
+            <div class="hero-actions">
+                <a href="home.html?tab=register" class="primary-btn ripple">Register Family</a>
+                <a href="home.html?tab=rsvp" class="secondary-btn-outline">Fellowship RSVP</a>
+            </div>
         </div>
     </header>
 
-    <section class="about-section">
-        <div class="about-card">
-            <h3>Our Mission</h3>
-            <p>To spread love, foster deep community connections, and support one another through life's journey. By registering, you help us ensure everyone is cared for, connected, and growing.</p>
-        </div>
-        <div class="about-card">
-            <h3>Why Register?</h3>
-            <p>Registration helps us organize family events, tailor our children's ministry, and keep you updated on community outreach programs and pastoral care.</p>
-        </div>
-    </section>
+    <!-- Interactive Live Dashboard Widgets -->
+    <main class="dashboard-container">
+        <h2 class="section-title">Church Dashboard</h2>
+        
+        <div class="dashboard-grid">
+            <!-- Event Highlight Widget -->
+            <div class="dashboard-card widget-card">
+                <div class="card-badge">HIGHLIGHT</div>
+                <h3>Upcoming Church Schedule</h3>
+                <div id="upcomingEventsWidget" class="widget-list">
+                    <p class="loading-placeholder">Fetching schedule...</p>
+                </div>
+                <a href="home.html?tab=calendar" class="card-link">View Calendar →</a>
+            </div>
 
+            <!-- Fellowship RSVP Count Widget -->
+            <div class="dashboard-card widget-card">
+                <div class="card-badge success">FELLOWSHIP</div>
+                <h3>Fellowship Lunch RSVP</h3>
+                <p class="widget-desc">Join us this Saturday! Let us know if your family is attending to help us plan the food count.</p>
+                <div class="rsvp-metric">
+                    <span id="rsvpHeadcount" class="metric-number">--</span>
+                    <span class="metric-label">Members & Guests RSVP'd</span>
+                </div>
+                <div id="rsvpBreakdownWidget" class="rsvp-breakdown-mini">
+                    <!-- Loaded dynamically -->
+                </div>
+                <a href="home.html?tab=rsvp" class="card-link">Update your RSVP →</a>
+            </div>
+        </div>
+
+        <section class="about-section">
+            <div class="about-card">
+                <div class="icon-box">⛪</div>
+                <h3>Our Mission</h3>
+                <p>To spread love, foster deep community connections, and support one another through life's journey. Registration helps us care for, connect, and support everyone effectively.</p>
+            </div>
+            <div class="about-card">
+                <div class="icon-box">📅</div>
+                <h3>Stay Connected</h3>
+                <p>Registering ensures your family's milestone events (birthdays and anniversaries) are automatically noted on our community calendar, keeping us connected.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 New Life Fellowship Chennai. All Rights Reserved.</p>
+    </footer>
+
+    <script type="module" src="/main.ts"></script>
 </body>
 </html>

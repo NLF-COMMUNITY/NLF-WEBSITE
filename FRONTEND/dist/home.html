@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLF Portal | Member Hub</title>
+  <script type="module" crossorigin src="/assets/main-BmzKINv6.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/main-CM8xtV9s.css">
+</head>
+<body>
+
+    <!-- Navigation Header -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">NLF Chennai</a>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link">Home</a>
+                <a href="#" id="tab-link-register" class="nav-link active">Registration</a>
+                <a href="#" id="tab-link-calendar" class="nav-link">Calendar</a>
+                <a href="#" id="tab-link-rsvp" class="nav-link">Fellowship RSVP</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="portal-container">
+        <!-- TAB 1: REGISTRATION (STEPPER) -->
+        <section id="tab-content-register" class="portal-tab-content">
+            <div class="form-header">
+                <h2>Member Registration Stepper</h2>
+                <p>Welcome! Please complete the steps below to join the NLF Community database.</p>
+            </div>
+
+            <!-- Progress Stepper UI -->
+            <div class="stepper-progress">
+                <div class="step-indicator active" data-step="1"><span>1</span><label>Personal</label></div>
+                <div class="step-line"></div>
+                <div class="step-indicator" data-step="2"><span>2</span><label>Spouse</label></div>
+                <div class="step-line"></div>
+                <div class="step-indicator" data-step="3"><span>3</span><label>Children</label></div>
+                <div class="step-line"></div>
+                <div class="step-indicator" data-step="4"><span>4</span><label>Contact</label></div>
+                <div class="step-line"></div>
+                <div class="step-indicator" data-step="5"><span>5</span><label>Spiritual</label></div>
+                <div class="step-line"></div>
+                <div class="step-indicator" data-step="6"><span>6</span><label>Commitment</label></div>
+            </div>
+
+            <form id="registrationForm">
+                <!-- STEP 1: PERSONAL INFORMATION -->
+                <div class="form-step active" data-step="1">
+                    <h3>Step 1: Personal Information</h3>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Full Name *</label><input type="text" id="name" required placeholder="First Name, Middle Name, Last Name"></div>
+                        <div class="form-group"><label>Preferred Name</label><input type="text" id="preferred_name" placeholder="First Name, Last Name"></div>
+                        <div class="form-group">
+                            <label>Gender *</label>
+                            <select id="gender" required>
+                                <option value="">Select Gender</option>
+                                <option>Male</option>
+                                <option>Female</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Date of Birth *</label><input type="date" id="dob" required></div>
+                        <div class="form-group toggle-group mt-3 full-width">
+                            <label>Marital Status *</label>
+                            <div class="toggle-pills">
+                                <input type="radio" name="married" id="mar_no" value="no" checked>
+                                <label for="mar_no">Single</label>
+                                <input type="radio" name="married" id="mar_yes" value="yes">
+                                <label for="mar_yes">Married</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 2: SPOUSE DETAILS (CONDITIONAL) -->
+                <div class="form-step" data-step="2">
+                    <h3>Step 2: Spouse Information</h3>
+                    <p class="step-info-text">Please provide details about your spouse.</p>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Spouse Name *</label><input type="text" id="wifeName"></div>
+                        <div class="form-group"><label>Spouse Birth Date *</label><input type="date" id="wifeBirthday"></div>
+                        <div class="form-group"><label>Wedding Anniversary Date *</label><input type="date" id="anniversary"></div>
+                        <div class="form-group"><label>Wedding Date</label><input type="date" id="spouseWeddingDate"></div>
+                        <div class="form-group">
+                            <label>Spouse Profession *</label>
+                            <select id="wifeProfession">
+                                <option value="">Select Profession</option>
+                                <option value="homemaker">Homemaker</option>
+                                <option value="student">Student</option>
+                                <option value="employed">Employed</option>
+                                <option value="business">Business</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width" id="wifeProfessionOtherContainer" style="display:none;">
+                            <label>Please Specify Spouse Profession</label><input type="text" id="wifeProfessionOther">
+                        </div>
+                    </div>
+
+                    <div class="spiritual-box mt-4">
+                        <h4>Spouse Spiritual Status</h4>
+                        <div class="form-group toggle-group mt-2">
+                            <label>Accepted Jesus?</label>
+                            <div class="toggle-pills">
+                                <input type="radio" name="wifeAcceptedJesus" id="w_acc_no" value="no" checked>
+                                <label for="w_acc_no">No</label>
+                                <input type="radio" name="wifeAcceptedJesus" id="w_acc_yes" value="yes">
+                                <label for="w_acc_yes">Yes</label>
+                            </div>
+                        </div>
+                        <div id="wifeSalvationContainer" class="form-grid nested-grid mt-3" style="display:none;">
+                            <div class="form-group"><label>Year of Salvation</label><input type="number" id="wifeSalvationYear"></div>
+                            <div class="form-group"><label>Church / Place</label><input type="text" id="wifeSalvationPlace"></div>
+                            <div class="form-group full-width"><label>Salvation Testimony</label><textarea id="wifeTestimony" rows="2"></textarea></div>
+                        </div>
+
+                        <div class="form-group toggle-group mt-3">
+                            <label>Baptized?</label>
+                            <div class="toggle-pills">
+                                <input type="radio" name="wifeBaptized" id="w_bap_no" value="no" checked>
+                                <label for="w_bap_no">No</label>
+                                <input type="radio" name="wifeBaptized" id="w_bap_yes" value="yes">
+                                <label for="w_bap_yes">Yes</label>
+                            </div>
+                        </div>
+                        <div id="wifeBaptismContainer" class="form-grid nested-grid mt-3" style="display:none;">
+                            <div class="form-group"><label>Baptism Date</label><input type="date" id="wifeBaptismDate"></div>
+                            <div class="form-group"><label>Church Name</label><input type="text" id="wifeBaptismChurch"></div>
+                            <div class="form-group"><label>Pastor Name</label><input type="text" id="wifeBaptismPastor"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 3: CHILDREN DETAILS -->
+                <div class="form-step" data-step="3">
+                    <h3>Step 3: Children Details</h3>
+                    <div class="form-group toggle-group">
+                        <label>Do you have children?</label>
+                        <div class="toggle-pills">
+                            <input type="radio" name="kids" id="kids_no" value="no" checked>
+                            <label for="kids_no">Not yet</label>
+                            <input type="radio" name="kids" id="kids_yes" value="yes">
+                            <label for="kids_yes">Yes</label>
+                        </div>
+                    </div>
+                    
+                    <div id="childrenSection" style="display:none;" class="mt-4">
+                        <div id="childrenContainer"></div>
+                        <button type="button" id="addChild" class="secondary-btn">+ Add Child</button>
+                    </div>
+                </div>
+
+                <!-- STEP 4: CONTACT & EMERGENCY -->
+                <div class="form-step" data-step="4">
+                    <h3>Step 4: Contact & Emergency Information</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Phone Number 1 * (WhatsApp Preferred)</label>
+                            <div class="input-with-prefix">
+                                <span class="prefix">+91</span>
+                                <input type="tel" id="contact" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number 2</label>
+                            <div class="input-with-prefix">
+                                <span class="prefix">+91</span>
+                                <input type="tel" id="phone_2" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>WhatsApp Number</label>
+                            <div class="input-with-prefix">
+                                <span class="prefix">+91</span>
+                                <input type="tel" id="whatsapp" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10">
+                            </div>
+                            <label class="checkbox-label mt-2" style="display: flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer; color: var(--text-muted);">
+                                <input type="checkbox" id="sameAsContact" style="width: auto;"> Same as Contact
+                            </label>
+                        </div>
+                        <div class="form-group"><label>Email Address *</label><input type="email" id="email" required placeholder="example@mail.com"></div>
+                    </div>
+
+                    <h4 class="mt-4 mb-2">Home Address Details</h4>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Door No. *</label><input type="text" id="address_door_no" required></div>
+                        <div class="form-group"><label>House No. *</label><input type="text" id="address_house_no" required></div>
+                        <div class="form-group"><label>Flat Name</label><input type="text" id="address_flat_name"></div>
+                        <div class="form-group"><label>Street Name 1 *</label><input type="text" id="address_street_1" required></div>
+                        <div class="form-group"><label>Street Name 2</label><input type="text" id="address_street_2"></div>
+                        <div class="form-group"><label>Area Name 1 *</label><input type="text" id="address_area_1" required></div>
+                        <div class="form-group"><label>Area Name 2</label><input type="text" id="address_area_2"></div>
+                        <div class="form-group"><label>City *</label><input type="text" id="address_city" value="Chennai" readonly></div>
+                        <div class="form-group"><label>State *</label><input type="text" id="address_state" value="Tamil Nadu" readonly></div>
+                        <div class="form-group"><label>PIN Code *</label><input type="text" id="address_pin" required maxlength="6" pattern="[0-9]{6}"></div>
+                        <div class="form-group full-width"><label>Full Consolidated Address *</label><textarea id="address" rows="2" readonly></textarea></div>
+                    </div>
+
+                    <h4 class="mt-4 mb-2">Emergency Contact & Family Worship</h4>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Emergency Contact Person Name *</label><input type="text" id="emergency_name" required></div>
+                        <div class="form-group">
+                            <label>Emergency Contact Phone *</label>
+                            <div class="input-with-prefix">
+                                <span class="prefix">+91</span>
+                                <input type="tel" id="emergency_phone" placeholder="10-digit number" pattern="[0-9]{10}" maxlength="10" required>
+                            </div>
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Is anybody else in your family willing to join us for worship regularly? (e.g., Mother, Father, Brother...)</label>
+                            <textarea id="family_worship_willing" rows="2" placeholder="List names and relationships..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 5: SPIRITUAL BACKGROUND & MINISTRY -->
+                <div class="form-step" data-step="5">
+                    <h3>Step 5: Spiritual Background & Ministry Interests</h3>
+                    <div class="spiritual-box">
+                        <h4>Your Spiritual Background</h4>
+                        <div class="form-grid mt-3">
+                            <div class="form-group full-width"><label>Previous church attendance, with denomination details</label><input type="text" id="previous_church" placeholder="Denomination name, city..."></div>
+                            <div class="form-group"><label>Date you accepted Christ as your Lord and Saviour</label><input type="date" id="personalSalvationDate"></div>
+                            <div class="form-group"><label>Confirmation of Faith Status</label><input type="text" id="faith_status" placeholder="Confirmed / Confirmed Date..."></div>
+                        </div>
+                        
+                        <div class="form-group toggle-group mt-3">
+                            <label>Accepted Jesus?</label>
+                            <div class="toggle-pills">
+                                <input type="radio" name="personalAccepted" id="p_acc_no" value="no" checked>
+                                <label for="p_acc_no">No</label>
+                                <input type="radio" name="personalAccepted" id="p_acc_yes" value="yes">
+                                <label for="p_acc_yes">Yes</label>
+                            </div>
+                        </div>
+                        <div id="personalSalvationContainer" class="form-grid nested-grid mt-3" style="display:none;">
+                            <div class="form-group"><label>Year of Salvation</label><input type="number" id="personalSalvationYear"></div>
+                            <div class="form-group"><label>Salvation Place / Church</label><input type="text" id="personalSalvationPlace"></div>
+                            <div class="form-group full-width"><label>Salvation Testimony</label><textarea id="personalTestimony" rows="2"></textarea></div>
+                        </div>
+
+                        <div class="form-group toggle-group mt-3">
+                            <label>Baptized?</label>
+                            <div class="toggle-pills">
+                                <input type="radio" name="personalBaptized" id="p_bap_no" value="no" checked>
+                                <label for="p_bap_no">No</label>
+                                <input type="radio" name="personalBaptized" id="p_bap_yes" value="yes">
+                                <label for="p_bap_yes">Yes</label>
+                            </div>
+                        </div>
+                        <div id="personalBaptismContainer" class="form-grid nested-grid mt-3" style="display:none;">
+                            <div class="form-group"><label>Baptism Date</label><input type="date" id="personalBaptismDate"></div>
+                            <div class="form-group"><label>Church Name</label><input type="text" id="personalBaptismChurch"></div>
+                            <div class="form-group"><label>Pastor Name</label><input type="text" id="personalBaptismPastor"></div>
+                        </div>
+                        
+                        <div class="form-group full-width mt-3"><label>Faith Journey Details</label><textarea id="faith_journey" rows="3" placeholder="Tell us a bit about your walk of faith..."></textarea></div>
+                    </div>
+
+                    <div class="spiritual-box mt-4">
+                        <h4>Ministry Interests</h4>
+                        <div class="form-group full-width mt-3"><label>What are some of your gifts and talents?</label><textarea id="gifts_talents" rows="2" placeholder="Singing, instruments, administration, tutoring, media..."></textarea></div>
+                        
+                        <label class="checkbox-group-title mt-3">Which ministries interest you? Would you like to volunteer? (Select all that apply)</label>
+                        <div class="checkbox-grid mt-2">
+                            <label class="checkbox-label"><input type="checkbox" id="min_worship"> Worship Team Participation</label>
+                            <label class="checkbox-label"><input type="checkbox" id="min_youth"> Youth Ministry Involvement</label>
+                            <label class="checkbox-label"><input type="checkbox" id="min_outreach"> Outreach Programs</label>
+                            <label class="checkbox-label"><input type="checkbox" id="min_hospitality"> Hospitality Service</label>
+                            <label class="checkbox-label"><input type="checkbox" id="min_children"> Children's Ministry</label>
+                            <label class="checkbox-label"><input type="checkbox" id="min_preaching"> Preaching / Teaching / Training</label>
+                        </div>
+                        
+                        <label class="checkbox-label mt-3"><input type="checkbox" id="min_contact_leaders"> Would you like ministry leadership to contact you?</label>
+                    </div>
+                </div>
+
+                <!-- STEP 6: PREFERENCES & COMMITMENTS -->
+                <div class="form-step" data-step="6">
+                    <h3>Step 6: Communication Preferences & Membership Commitments</h3>
+                    <div class="spiritual-box">
+                        <h4>Communication Preferences</h4>
+                        <div class="checkbox-grid mt-3">
+                            <label class="checkbox-label"><input type="checkbox" id="pref_announcements"> Would you like to receive church announcements?</label>
+                            <label class="checkbox-label"><input type="checkbox" id="pref_sms"> Can we contact you by SMS / WhatsApp notifications?</label>
+                            <label class="checkbox-label"><input type="checkbox" id="pref_reminders"> Do you want event reminders?</label>
+                        </div>
+                        <div class="form-group mt-3">
+                            <label>How would you prefer to receive church updates?</label>
+                            <select id="pref_channel">
+                                <option value="">Select Channel</option>
+                                <option>WhatsApp</option>
+                                <option>Email</option>
+                                <option>SMS</option>
+                                <option>Phone Call</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="spiritual-box mt-4">
+                        <h4>Membership Commitment</h4>
+                        <div class="checkbox-grid mt-3">
+                            <label class="checkbox-label font-bold"><input type="checkbox" id="commit_guidelines" required> I agree with the church membership guidelines. *</label>
+                            <label class="checkbox-label font-bold"><input type="checkbox" id="commit_values" required> I have reviewed and acknowledge the Church Core Values. *</label>
+                            <label class="checkbox-label font-bold"><input type="checkbox" id="commit_conduct" required> I accept the Church Code of Conduct. *</label>
+                        </div>
+                        
+                        <h5 class="mt-4 mb-2">Pastoral Follow-up</h5>
+                        <div class="checkbox-grid">
+                            <label class="checkbox-label"><input type="checkbox" id="commit_speak_leaders"> Would you like to speak with any of our leaders before joining?</label>
+                            <label class="checkbox-label"><input type="checkbox" id="commit_ready_active"> Are you ready to become an active church member?</label>
+                        </div>
+                    </div>
+
+                    <div class="spiritual-box mt-4 bg-light-green">
+                        <h4>Fellowship Lunch RSVP (Optional)</h4>
+                        <p class="step-info-text">Let us know if you want to RSVP for this week's fellowship lunch right away!</p>
+                        <div class="checkbox-grid mt-2">
+                            <label class="checkbox-label"><input type="checkbox" id="reg_rsvp_person"> RSVP for Me</label>
+                            <label class="checkbox-label" id="reg_rsvp_spouse_lbl" style="display:none;"><input type="checkbox" id="reg_rsvp_spouse"> RSVP for Spouse</label>
+                            <label class="checkbox-label" id="reg_rsvp_child1_lbl" style="display:none;"><input type="checkbox" id="reg_rsvp_child1"> RSVP for Child 1</label>
+                            <label class="checkbox-label" id="reg_rsvp_child2_lbl" style="display:none;"><input type="checkbox" id="reg_rsvp_child2"> RSVP for Child 2</label>
+                            <label class="checkbox-label" id="reg_rsvp_child3_lbl" style="display:none;"><input type="checkbox" id="reg_rsvp_child3"> RSVP for Child 3</label>
+                        </div>
+                        <div class="form-grid mt-3">
+                            <div class="form-group">
+                                <label>Guest Attendees (Optional)</label>
+                                <div class="checkbox-grid">
+                                    <label class="checkbox-label"><input type="checkbox" id="reg_rsvp_g1"> Guest 1</label>
+                                    <label class="checkbox-label"><input type="checkbox" id="reg_rsvp_g2"> Guest 2</label>
+                                    <label class="checkbox-label"><input type="checkbox" id="reg_rsvp_g3"> Guest 3</label>
+                                    <label class="checkbox-label"><input type="checkbox" id="reg_rsvp_g4"> Guest 4</label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Guest: Family size count (e.g. Family of 2/3/4/5)</label>
+                                <input type="number" id="reg_rsvp_gfamily" min="0" placeholder="0">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step Control Buttons -->
+                <div class="stepper-actions mt-4">
+                    <button type="button" id="prevBtn" class="back-btn" style="display:none;">← Previous</button>
+                    <button type="button" id="nextBtn" class="primary-btn">Next →</button>
+                    <button type="submit" id="submitRegBtn" class="primary-btn" style="display:none;">Submit Registration</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- TAB 2: CHURCH CALENDAR -->
+        <section id="tab-content-calendar" class="portal-tab-content" style="display:none;">
+            <div class="calendar-header-panel">
+                <div>
+                    <h2>Church Calendar</h2>
+                    <p>Track preaching schedules, milestones, birthdays, anniversaries, and fellowship events.</p>
+                </div>
+                <button type="button" id="openAddEventBtn" class="primary-btn">+ Schedule Preaching/Event</button>
+            </div>
+
+            <!-- Calendar Container -->
+            <div class="calendar-widget-container mt-4">
+                <div class="calendar-nav-bar">
+                    <button type="button" id="calPrevMonth" class="cal-nav-btn">←</button>
+                    <h3 id="calendarMonthTitle">June 2026</h3>
+                    <button type="button" id="calNextMonth" class="cal-nav-btn">→</button>
+                </div>
+                
+                <div class="calendar-grid-header">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                </div>
+                <div id="calendarDaysGrid" class="calendar-days-grid">
+                    <!-- Loaded dynamically -->
+                </div>
+            </div>
+
+            <!-- Event Details Panel -->
+            <div id="eventDetailsPanel" class="event-details-panel mt-4" style="display:none;">
+                <h3>Schedule Details for <span id="selectedEventDate">June 16, 2026</span></h3>
+                <div id="selectedEventsList" class="selected-events-list">
+                    <!-- Loaded dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: FELLOWSHIP RSVP -->
+        <section id="tab-content-rsvp" class="portal-tab-content" style="display:none;">
+            <div class="form-header">
+                <h2>Saturday Fellowship Lunch RSVP</h2>
+                <p>We invite you to join us for a fellowship lunch. RSVPs start 10:00 AM every Saturday. You can update or edit your headcount below.</p>
+            </div>
+
+            <div class="rsvp-search-box card-box">
+                <h4>Load Your RSVP Record</h4>
+                <p class="step-info-text mb-3">Enter the email you registered with to load your family and update headcount RSVP.</p>
+                <div class="rsvp-search-row">
+                    <input type="email" id="rsvpSearchEmail" placeholder="registered-email@domain.com">
+                    <button type="button" id="loadRsvpBtn" class="primary-btn">Load Family RSVP</button>
+                </div>
+                <div id="rsvpSearchStatus" class="rsvp-search-status"></div>
+            </div>
+
+            <!-- Interactive RSVP Checker -->
+            <form id="rsvpForm" class="card-box mt-4" style="display:none;">
+                <h3 id="rsvpFormTitle" class="mb-3">RSVP Settings for Member</h3>
+                <div class="checkbox-grid">
+                    <label class="checkbox-label"><input type="checkbox" id="rsvp_person"> RSVP for Me</label>
+                    <label class="checkbox-label" id="rsvp_spouse_lbl" style="display:none;"><input type="checkbox" id="rsvp_spouse"> RSVP for Spouse</label>
+                    <label class="checkbox-label" id="rsvp_child1_lbl" style="display:none;"><input type="checkbox" id="rsvp_child1"> RSVP for Child 1</label>
+                    <label class="checkbox-label" id="rsvp_child2_lbl" style="display:none;"><input type="checkbox" id="rsvp_child2"> RSVP for Child 2</label>
+                    <label class="checkbox-label" id="rsvp_child3_lbl" style="display:none;"><input type="checkbox" id="rsvp_child3"> RSVP for Child 3</label>
+                </div>
+                
+                <h4 class="mt-4 mb-2">Guest RSVP Count</h4>
+                <div class="checkbox-grid">
+                    <label class="checkbox-label"><input type="checkbox" id="rsvp_g1"> Guest 1</label>
+                    <label class="checkbox-label"><input type="checkbox" id="rsvp_g2"> Guest 2</label>
+                    <label class="checkbox-label"><input type="checkbox" id="rsvp_g3"> Guest 3</label>
+                    <label class="checkbox-label"><input type="checkbox" id="rsvp_g4"> Guest 4</label>
+                </div>
+                <div class="form-group mt-3 max-width-xs">
+                    <label>Guest: Family size count (e.g. Family of 2/3/4/5)</label>
+                    <input type="number" id="rsvp_gfamily" min="0" placeholder="0">
+                </div>
+
+                <div class="rsvp-submit-row mt-4">
+                    <button type="submit" id="submitRsvpBtn" class="primary-btn">Submit Fellowship RSVP</button>
+                </div>
+            </form>
+
+            <div class="coordinator-box mt-4">
+                <h4>Coordinator Contacts</h4>
+                <p>For any queries or modifications, contact the Coordinator <strong>Mr. Arul</strong> at <strong>+91 9876543210</strong>.</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL: ADD CALENDAR SCHEDULE -->
+    <div id="addEventModal" class="modal-overlay">
+        <div class="modal-content max-width-md">
+            <h2>Schedule Preaching / Event</h2>
+            <form id="addEventForm" class="mt-3">
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label>Title *</label>
+                        <input type="text" id="eventTitle" required placeholder="Preaching Schedule, Special Quiz, Communion, etc.">
+                    </div>
+                    <div class="form-group">
+                        <label>Event Type *</label>
+                        <select id="eventType" required>
+                            <option value="preaching_schedule">Preaching Schedule</option>
+                            <option value="event_schedule">Event Schedule</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date *</label>
+                        <input type="date" id="eventDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Preacher Name</label>
+                        <input type="text" id="eventPreacher" placeholder="Pastor name...">
+                    </div>
+                    <div class="form-group">
+                        <label>Worship Leader Name</label>
+                        <input type="text" id="eventWorshipLeader" placeholder="Leader name...">
+                    </div>
+                    <div class="form-group">
+                        <label>Guest Preacher</label>
+                        <input type="text" id="eventGuestPreacher" placeholder="Guest preacher...">
+                    </div>
+                    <div class="form-group">
+                        <label>Guest Testimony</label>
+                        <input type="text" id="eventGuestTestimony" placeholder="Testimony speaker...">
+                    </div>
+                    <div class="form-group full-width">
+                        <label class="checkbox-label"><input type="checkbox" id="eventCommunion"> Communion Sunday?</label>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Description (Optional)</label>
+                        <textarea id="eventDescription" rows="2" placeholder="Additional details..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-actions mt-4">
+                    <button type="button" id="closeAddEventBtn" class="back-btn">Cancel</button>
+                    <button type="submit" class="primary-btn">Add Schedule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SUCCESS MODAL -->
+    <div id="successModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-icon">🎉</div>
+            <h2 id="modalTitle">Success!</h2>
+            <p id="modalMessage">Your data has been successfully updated.</p>
+            <button id="modalCloseBtn" class="primary-btn">Close</button>
+        </div>
+    </div>
+
+</body>
+</html>
