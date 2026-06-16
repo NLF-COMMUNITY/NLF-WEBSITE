@@ -11,6 +11,8 @@ class SpiritualDetailsSchema(BaseModel):
     baptism_date: Optional[date] = None
     baptism_church: Optional[str] = None
     baptism_pastor: Optional[str] = None
+    previous_church: Optional[str] = None
+    faith_journey: Optional[str] = None
 
 class SpouseDetailsSchema(BaseModel):
     name: str
@@ -18,6 +20,7 @@ class SpouseDetailsSchema(BaseModel):
     anniversary: date
     profession: str
     profession_other: Optional[str] = None
+    wedding_date: Optional[date] = None
     accepted_jesus: bool = False
     salvation_year: Optional[int] = None
     salvation_place: Optional[str] = None
@@ -31,6 +34,13 @@ class ChildDetailsSchema(BaseModel):
     name: str
     dob: date
     gender: str
+    status: Optional[str] = None  # 'school', 'college', 'working'
+    school_name: Optional[str] = None
+    school_class: Optional[str] = None
+    college_name: Optional[str] = None
+    college_course: Optional[str] = None
+    college_year: Optional[str] = None
+    company_name: Optional[str] = None
     accepted_jesus: bool = False
     salvation_year: Optional[int] = None
     salvation_place: Optional[str] = None
@@ -40,17 +50,81 @@ class ChildDetailsSchema(BaseModel):
     baptism_church: Optional[str] = None
     baptism_pastor: Optional[str] = None
 
+class MinistryInterestsSchema(BaseModel):
+    gifts_talents: Optional[str] = None
+    worship_team: bool = False
+    youth_ministry: bool = False
+    outreach_programs: bool = False
+    hospitality_service: bool = False
+    childrens_ministry: bool = False
+    preaching_teaching: bool = False
+    leadership_contact: bool = False
+
+class CommunicationPreferencesSchema(BaseModel):
+    receive_announcements: bool = False
+    contact_sms: bool = False
+    event_reminders: bool = False
+    preferred_channel: Optional[str] = None
+
+class MembershipCommitmentsSchema(BaseModel):
+    agree_guidelines: bool = False
+    reviewed_values: bool = False
+    code_conduct: bool = False
+    speak_leaders: bool = False
+    ready_active: bool = False
+
+class FellowshipRsvpsSchema(BaseModel):
+    person: bool = False
+    spouse: bool = False
+    child_1: bool = False
+    child_2: bool = False
+    child_3: bool = False
+    guest_1: bool = False
+    guest_2: bool = False
+    guest_3: bool = False
+    guest_4: bool = False
+    guest_family_count: int = 0
+    rsvp_date: Optional[date] = None
+
 class RegistrationPayload(BaseModel):
     name: str
+    preferred_name: Optional[str] = None
     email: EmailStr
     contact: str = Field(..., pattern=r"^\d{10}$")
+    phone_2: Optional[str] = Field(None, pattern=r"^\d{10}$")
     whatsapp: Optional[str] = Field(None, pattern=r"^\d{10}$")
     dob: date
     gender: str
     occupation: Optional[str] = None
     address: str
+    address_door_no: Optional[str] = None
+    address_house_no: Optional[str] = None
+    address_flat_name: Optional[str] = None
+    address_street_1: Optional[str] = None
+    address_street_2: Optional[str] = None
+    address_area_1: Optional[str] = None
+    address_area_2: Optional[str] = None
+    address_pin: Optional[str] = None
+    emergency_name: Optional[str] = None
+    emergency_phone: Optional[str] = Field(None, pattern=r"^\d{10}$")
+    family_worship_willing: Optional[str] = None
     is_married: bool = False
     
     spouse: Optional[SpouseDetailsSchema] = None
     children: Optional[List[ChildDetailsSchema]] = []
     spiritual: Optional[SpiritualDetailsSchema] = None
+    ministry: Optional[MinistryInterestsSchema] = None
+    communication: Optional[CommunicationPreferencesSchema] = None
+    commitment: Optional[MembershipCommitmentsSchema] = None
+    rsvp: Optional[FellowshipRsvpsSchema] = None
+
+class CalendarEventSchema(BaseModel):
+    title: str
+    description: Optional[str] = None
+    event_type: str  # 'preaching_schedule' or 'event_schedule'
+    event_date: date
+    worship_leader: Optional[str] = None
+    preacher: Optional[str] = None
+    guest_preacher: Optional[str] = None
+    guest_testimony: Optional[str] = None
+    communion: bool = False
