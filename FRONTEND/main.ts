@@ -4,7 +4,7 @@ import { RegistrationPayload, FellowshipRsvps, CalendarEvent } from './types';
 // CONFIGURATION & API
 // ==========================================
 const CONFIG = {
-    API_URL: "http://localhost:8000/api",
+    API_URL: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
     TIMEOUT: 12000
 };
 
@@ -33,6 +33,9 @@ const ApiService = {
                 signal: controller.signal,
                 headers: { 'Accept': 'application/json' }
             });
+            if (response.status === 401) {
+                Auth.logout();
+            }
             if (!response.ok) throw new Error("Network response was not ok");
             return await response.json();
         } finally {
@@ -53,6 +56,9 @@ const ApiService = {
                 body: JSON.stringify(data),
                 signal: controller.signal
             });
+            if (response.status === 401) {
+                Auth.logout();
+            }
             const result = await response.json();
             if (!response.ok) throw new Error(result.detail || "Server error occurred");
             return result;

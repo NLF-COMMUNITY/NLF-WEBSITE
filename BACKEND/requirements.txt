@@ -1,9 +1,10 @@
 fastapi
 uvicorn[standard]
-pymysql
+pymongo
 cryptography
 pydantic
 python-dotenv
 pydantic[email]
 passlib
 bcrypt
+PyJWT

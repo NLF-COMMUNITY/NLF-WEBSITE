@@ -4,8 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NLF Portal | Member Hub</title>
-  <script type="module" crossorigin src="/assets/main-BmzKINv6.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/main-CM8xtV9s.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        const savedTheme = localStorage.getItem("nlf_theme") || "light";
+        if (savedTheme === "dark") {
+            document.documentElement.classList.add("dark");
+        } else {
+            document.documentElement.classList.remove("dark");
+        }
+    </script>
+  <script type="module" crossorigin src="/assets/main-C9qGlLgL.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/main-DaerHtqL.css">
 </head>
 <body>
 
@@ -18,6 +30,12 @@
                 <a href="#" id="tab-link-register" class="nav-link active">Registration</a>
                 <a href="#" id="tab-link-calendar" class="nav-link">Calendar</a>
                 <a href="#" id="tab-link-rsvp" class="nav-link">Fellowship RSVP</a>
+                <a href="#" id="tab-link-profile" class="nav-link">My Profile</a>
+                <a href="#" id="tab-link-login" class="nav-link">Login</a>
+                <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle theme">
+                    <i data-lucide="sun" class="sun-icon"></i>
+                    <i data-lucide="moon" class="moon-icon"></i>
+                </button>
             </div>
         </div>
     </nav>
@@ -26,29 +44,24 @@
         <!-- TAB 1: REGISTRATION (STEPPER) -->
         <section id="tab-content-register" class="portal-tab-content">
             <div class="form-header">
-                <h2>Member Registration Stepper</h2>
-                <p>Welcome! Please complete the steps below to join the NLF Community database.</p>
+                <h2>Member Registration</h2>
+                <p>Complete the profile below to join the NLF community and stay connected with our ministries.</p>
             </div>
 
             <!-- Progress Stepper UI -->
             <div class="stepper-progress">
-                <div class="step-indicator active" data-step="1"><span>1</span><label>Personal</label></div>
-                <div class="step-line"></div>
-                <div class="step-indicator" data-step="2"><span>2</span><label>Spouse</label></div>
-                <div class="step-line"></div>
-                <div class="step-indicator" data-step="3"><span>3</span><label>Children</label></div>
-                <div class="step-line"></div>
-                <div class="step-indicator" data-step="4"><span>4</span><label>Contact</label></div>
-                <div class="step-line"></div>
-                <div class="step-indicator" data-step="5"><span>5</span><label>Spiritual</label></div>
-                <div class="step-line"></div>
-                <div class="step-indicator" data-step="6"><span>6</span><label>Commitment</label></div>
+                <div class="step-indicator active" data-step="1"><span>1</span><label>Personal</label></div><div class="step-line"></div>
+                <div class="step-indicator" data-step="2"><span>2</span><label>Spouse</label></div><div class="step-line"></div>
+                <div class="step-indicator" data-step="3"><span>3</span><label>Children</label></div><div class="step-line"></div>
+                <div class="step-indicator" data-step="4"><span>4</span><label>Contact</label></div><div class="step-line"></div>
+                <div class="step-indicator" data-step="5"><span>5</span><label>Spiritual</label></div><div class="step-line"></div>
+                <div class="step-indicator" data-step="6"><span>6</span><label>Review</label></div>
             </div>
 
             <form id="registrationForm">
                 <!-- STEP 1: PERSONAL INFORMATION -->
                 <div class="form-step active" data-step="1">
-                    <h3>Step 1: Personal Information</h3>
+                    <h3 class="step-title">Personal Information</h3>
                     <div class="form-grid">
                         <div class="form-group"><label>Full Name *</label><input type="text" id="name" required placeholder="First Name, Middle Name, Last Name"></div>
                         <div class="form-group"><label>Preferred Name</label><input type="text" id="preferred_name" placeholder="First Name, Last Name"></div>
@@ -180,6 +193,7 @@
                             </label>
                         </div>
                         <div class="form-group"><label>Email Address *</label><input type="email" id="email" required placeholder="example@mail.com"></div>
+                        <div class="form-group"><label>Account Password *</label><input type="password" id="reg_password" required minlength="6" placeholder="For future login"></div>
                     </div>
 
                     <h4 class="mt-4 mb-2">Home Address Details</h4>
@@ -435,6 +449,40 @@
                 <p>For any queries or modifications, contact the Coordinator <strong>Mr. Arul</strong> at <strong>+91 9876543210</strong>.</p>
             </div>
         </section>
+
+        <!-- TAB 4: LOGIN -->
+        <section id="tab-content-login" class="portal-tab-content" style="display:none;">
+            <div class="form-header">
+                <h2>Member Login</h2>
+                <p>Access your profile using your registered mobile number.</p>
+            </div>
+            <form id="loginForm" class="card-box max-width-xs" style="margin: 0 auto;">
+                <div class="form-group">
+                    <label>Mobile Number</label>
+                    <input type="tel" id="loginContact" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit number">
+                </div>
+                <div class="form-group mt-3">
+                    <label>Password</label>
+                    <input type="password" id="loginPass" required>
+                </div>
+                <button type="submit" class="primary-btn mt-4 full-width">Sign In</button>
+            </form>
+        </section>
+
+        <!-- TAB 5: PROFILE -->
+        <section id="tab-content-profile" class="portal-tab-content" style="display:none;">
+            <div class="form-header">
+                <h2>My Member Profile</h2>
+                <p>View your current membership details and status.</p>
+            </div>
+            <div class="profile-card card-box">
+                <div class="profile-header">
+                    <div class="profile-avatar"><i data-lucide="user"></i></div>
+                    <h3 id="profileNameDisplay">Member Name</h3>
+                </div>
+                <button onclick="localStorage.removeItem('nlf_token'); localStorage.removeItem('nlf_user'); location.reload();" class="back-btn mt-4">Sign Out</button>
+            </div>
+        </section>
     </div>
 
     <!-- MODAL: ADD CALENDAR SCHEDULE -->
@@ -493,12 +541,15 @@
     <!-- SUCCESS MODAL -->
     <div id="successModal" class="modal-overlay">
         <div class="modal-content">
-            <div class="modal-icon">🎉</div>
+            <div class="modal-icon"><i data-lucide="party-popper"></i></div>
             <h2 id="modalTitle">Success!</h2>
             <p id="modalMessage">Your data has been successfully updated.</p>
             <button id="modalCloseBtn" class="primary-btn">Close</button>
         </div>
     </div>
 
+    <script>
+      lucide.createIcons();
+    </script>
 </body>
 </html>

@@ -93,6 +93,7 @@ export interface RegistrationPayload {
   name: string;
   preferred_name: string | null;
   email: string;
+  password?: string;
   contact: string;
   phone_2: string | null;
   whatsapp: string | null;

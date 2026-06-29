@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8000/api";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 const getAdminToken = () => localStorage.getItem("nlf_admin_token");
 
@@ -27,6 +27,10 @@ async function fetchAdminData(endpoint: string) {
     const res = await fetch(`${API_URL}${endpoint}`, {
         headers: { "Authorization": `Bearer ${getAdminToken()}` }
     });
+    if (res.status === 401) {
+        localStorage.removeItem("nlf_admin_token");
+        window.location.reload();
+    }
     if (!res.ok) throw new Error("Failed to fetch data");
     return await res.json();
 }

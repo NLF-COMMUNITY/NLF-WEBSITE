@@ -1,34 +1,46 @@
 from fastapi import APIRouter, HTTPException, status, Header, Depends
 from database import get_db, pwd_context
 from schemas import RegistrationPayload, CalendarEventSchema, FellowshipRsvpsSchema, AdminLoginSchema
-from datetime import date, timedelta
-import pymysql
+from datetime import date, datetime, timedelta, timezone
+from bson.objectid import ObjectId
+import jwt
+from pymongo.errors import DuplicateKeyError
+from config import settings
 
 def verify_admin_token(authorization: str = Header(None)):
-    if not authorization or not authorization.startswith("Bearer admin-token-"):
+    if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unauthorized admin access"
         )
     
+    token = authorization.split("Bearer ")[1]
+    
     try:
-        admin_id = int(authorization.split("Bearer admin-token-")[1])
-    except (IndexError, ValueError):
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        admin_id = payload.get("sub")
+        if not admin_id or not ObjectId.is_valid(admin_id):
+            raise ValueError()
+    except (jwt.PyJWTError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid admin token format"
+            detail="Invalid admin token format or expired"
         )
     
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id FROM admins WHERE id = %s", (admin_id,))
-            if not cursor.fetchone():
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Admin session invalid or expired"
-                )
+    db = get_db()
+    admin = db.admins.find_one({"_id": ObjectId(admin_id)})
+    if not admin:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Admin session invalid or expired"
+        )
 
-# Create Router instance
+def create_access_token(subject: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode = {"exp": expire, "sub": str(subject)}
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return encoded_jwt
+
 router = APIRouter()
 
 @router.post("/auth/login")
@@ -36,478 +48,373 @@ def login(payload: dict):
     contact = payload.get("contact")
     password = payload.get("password")
     
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id, name, email, contact, password_hash FROM members WHERE contact = %s", (contact,))
-            user = cursor.fetchone()
-            
-            if not user or not pwd_context.verify(password, user['password_hash']):
-                raise HTTPException(status_code=401, detail="Invalid mobile number or password")
-            
-            # Remove password_hash from response
-            del user['password_hash']
-            
-            return {
-                "access_token": f"fake-jwt-token-{user['id']}",
-                "user": user
-            }
+    db = get_db()
+    user = db.members.find_one({"contact": contact})
+    
+    if not user or not pwd_context.verify(password, user['password_hash']):
+        raise HTTPException(status_code=401, detail="Invalid mobile number or password")
+    
+    user_id_str = str(user["_id"])
+    del user["password_hash"]
+    user["_id"] = user_id_str
+    
+    return {
+        "access_token": create_access_token(user_id_str),
+        "user": user
+    }
 
 @router.post("/auth/admin/login")
 def admin_login(payload: AdminLoginSchema):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id, name, email, password_hash FROM admins WHERE email = %s", (payload.email,))
-            admin = cursor.fetchone()
-            
-            if not admin or not pwd_context.verify(payload.password, admin['password_hash']):
-                raise HTTPException(status_code=401, detail="Invalid admin credentials")
-            
-            del admin['password_hash']
-            
-            return {
-                "access_token": f"admin-token-{admin['id']}",
-                "user": admin
-            }
+    db = get_db()
+    admin = db.admins.find_one({"email": payload.email})
+    
+    if not admin or not pwd_context.verify(payload.password, admin['password_hash']):
+        raise HTTPException(status_code=401, detail="Invalid admin credentials")
+    
+    admin_id_str = str(admin["_id"])
+    del admin['password_hash']
+    admin["_id"] = admin_id_str
+    
+    return {
+        "access_token": create_access_token(admin_id_str),
+        "user": admin
+    }
 
 @router.get("/auth/me")
 def get_current_user(email: str):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM members WHERE email = %s", (email,))
-            user = cursor.fetchone()
-            if not user:
-                raise HTTPException(status_code=404, detail="User not found")
-            return user
+    db = get_db()
+    user = db.members.find_one({"email": email})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user["_id"] = str(user["_id"])
+    if "password_hash" in user:
+        del user["password_hash"]
+    return user
 
 @router.get("/admin/members", dependencies=[Depends(verify_admin_token)])
 def get_all_members():
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id, name, email, contact, dob, is_married, created_at FROM members ORDER BY created_at DESC")
-            return cursor.fetchall()
+    db = get_db()
+    members = list(db.members.find({}, {"password_hash": 0}).sort("created_at", -1))
+    for m in members:
+        m["_id"] = str(m["_id"])
+        # For compatibility with frontend which expects 'id'
+        m["id"] = m["_id"]
+    return members
 
 @router.get("/admin/rsvps", dependencies=[Depends(verify_admin_token)])
 def get_all_rsvps():
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT r.*, m.name as member_name, m.contact 
-                FROM fellowship_rsvps r 
-                JOIN members m ON r.member_id = m.id
-                ORDER BY r.rsvp_date DESC
-            """)
-            return cursor.fetchall()
+    db = get_db()
+    pipeline = [
+        {
+            "$lookup": {
+                "from": "members",
+                "localField": "member_id",
+                "foreignField": "_id",
+                "as": "member_info"
+            }
+        },
+        {"$unwind": "$member_info"},
+        {
+            "$project": {
+                "person": 1, "spouse": 1, "child_1": 1, "child_2": 1, "child_3": 1,
+                "guest_1": 1, "guest_2": 1, "guest_3": 1, "guest_4": 1, "guest_family_count": 1,
+                "rsvp_date": 1, "member_name": "$member_info.name", "contact": "$member_info.contact"
+            }
+        },
+        {"$sort": {"rsvp_date": -1}}
+    ]
+    rsvps = list(db.fellowship_rsvps.aggregate(pipeline))
+    for r in rsvps:
+        r["_id"] = str(r["_id"])
+        if r.get("rsvp_date"):
+            # Ensure it's string format if it was saved as datetime
+            r["rsvp_date"] = r["rsvp_date"].isoformat() if isinstance(r["rsvp_date"], (datetime, date)) else r["rsvp_date"]
+    return rsvps
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_member(payload: RegistrationPayload):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            # 1. Check if email already exists
-            cursor.execute("SELECT id FROM members WHERE email = %s", (payload.email,))
-            if cursor.fetchone():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Email already registered."
-                )
+    db = get_db()
+    # 1. Check if email exists
+    if db.members.find_one({"email": payload.email}):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered."
+        )
 
-            # 2. Insert member
-            hashed_password = pwd_context.hash(payload.password)
-            insert_member_query = """
-                INSERT INTO members (
-                    name, preferred_name, email, password_hash, contact, phone_2, whatsapp, dob, gender, occupation, address,
-                    address_door_no, address_house_no, address_flat_name, address_street_1, address_street_2,
-                    address_area_1, address_area_2, address_pin, emergency_name, emergency_phone,
-                    family_worship_willing, is_married
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            cursor.execute(insert_member_query, (
-                payload.name,
-                payload.preferred_name,
-                payload.email,
-                hashed_password,
-                payload.contact,
-                payload.phone_2,
-                payload.whatsapp,
-                payload.dob,
-                payload.gender,
-                payload.occupation,
-                payload.address,
-                payload.address_door_no,
-                payload.address_house_no,
-                payload.address_flat_name,
-                payload.address_street_1,
-                payload.address_street_2,
-                payload.address_area_1,
-                payload.address_area_2,
-                payload.address_pin,
-                payload.emergency_name,
-                payload.emergency_phone,
-                payload.family_worship_willing,
-                payload.is_married
-            ))
-            member_id = cursor.lastrowid
+    hashed_password = pwd_context.hash(payload.password)
+    
+    member_doc = {
+        "name": payload.name,
+        "preferred_name": payload.preferred_name,
+        "email": payload.email,
+        "password_hash": hashed_password,
+        "contact": payload.contact,
+        "phone_2": payload.phone_2,
+        "whatsapp": payload.whatsapp,
+        "dob": datetime.combine(payload.dob, datetime.min.time()),
+        "gender": payload.gender,
+        "occupation": payload.occupation,
+        "address": payload.address,
+        "address_door_no": payload.address_door_no,
+        "address_house_no": payload.address_house_no,
+        "address_flat_name": payload.address_flat_name,
+        "address_street_1": payload.address_street_1,
+        "address_street_2": payload.address_street_2,
+        "address_area_1": payload.address_area_1,
+        "address_area_2": payload.address_area_2,
+        "address_pin": payload.address_pin,
+        "emergency_name": payload.emergency_name,
+        "emergency_phone": payload.emergency_phone,
+        "family_worship_willing": payload.family_worship_willing,
+        "is_married": payload.is_married,
+        "created_at": datetime.now()
+    }
 
-            # 3. Insert spouse details if married and spouse info provided
-            if payload.is_married and payload.spouse:
-                spouse = payload.spouse
-                insert_spouse_query = """
-                    INSERT INTO spouses (
-                        member_id, name, dob, anniversary, profession, profession_other, wedding_date,
-                        accepted_jesus, salvation_year, salvation_place, testimony,
-                        baptized, baptism_date, baptism_church, baptism_pastor
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_spouse_query, (
-                    member_id,
-                    spouse.name,
-                    spouse.dob,
-                    spouse.anniversary,
-                    spouse.profession,
-                    spouse.profession_other,
-                    spouse.wedding_date,
-                    spouse.accepted_jesus,
-                    spouse.salvation_year,
-                    spouse.salvation_place,
-                    spouse.testimony,
-                    spouse.baptized,
-                    spouse.baptism_date,
-                    spouse.baptism_church,
-                    spouse.baptism_pastor
-                ))
+    if payload.is_married and payload.spouse:
+        spouse_dict = payload.spouse.dict()
+        spouse_dict["dob"] = datetime.combine(spouse_dict["dob"], datetime.min.time())
+        spouse_dict["anniversary"] = datetime.combine(spouse_dict["anniversary"], datetime.min.time())
+        if spouse_dict.get("wedding_date"):
+            spouse_dict["wedding_date"] = datetime.combine(spouse_dict["wedding_date"], datetime.min.time())
+        if spouse_dict.get("baptism_date"):
+            spouse_dict["baptism_date"] = datetime.combine(spouse_dict["baptism_date"], datetime.min.time())
+        member_doc["spouse"] = spouse_dict
 
-            # 4. Insert children details if any
-            if payload.children:
-                insert_child_query = """
-                    INSERT INTO children (
-                        member_id, name, dob, gender, status, school_name, school_class,
-                        college_name, college_course, college_year, company_name,
-                        accepted_jesus, salvation_year, salvation_place, testimony,
-                        baptized, baptism_date, baptism_church, baptism_pastor
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                for child in payload.children:
-                    cursor.execute(insert_child_query, (
-                        member_id,
-                        child.name,
-                        child.dob,
-                        child.gender,
-                        child.status,
-                        child.school_name,
-                        child.school_class,
-                        child.college_name,
-                        child.college_course,
-                        child.college_year,
-                        child.company_name,
-                        child.accepted_jesus,
-                        child.salvation_year,
-                        child.salvation_place,
-                        child.testimony,
-                        child.baptized,
-                        child.baptism_date,
-                        child.baptism_church,
-                        child.baptism_pastor
-                    ))
+    if payload.children:
+        children_list = []
+        for child in payload.children:
+            c_dict = child.dict()
+            c_dict["dob"] = datetime.combine(c_dict["dob"], datetime.min.time())
+            if c_dict.get("baptism_date"):
+                c_dict["baptism_date"] = datetime.combine(c_dict["baptism_date"], datetime.min.time())
+            children_list.append(c_dict)
+        member_doc["children"] = children_list
+    else:
+        member_doc["children"] = []
 
-            # 5. Insert spiritual details
-            if payload.spiritual:
-                sp = payload.spiritual
-                insert_spiritual_query = """
-                    INSERT INTO spiritual_details (
-                        member_id, accepted_jesus, salvation_year, salvation_place, testimony,
-                        baptized, baptism_date, baptism_church, baptism_pastor, previous_church, faith_journey
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_spiritual_query, (
-                    member_id,
-                    sp.accepted_jesus,
-                    sp.salvation_year,
-                    sp.salvation_place,
-                    sp.testimony,
-                    sp.baptized,
-                    sp.baptism_date,
-                    sp.baptism_church,
-                    sp.baptism_pastor,
-                    sp.previous_church,
-                    sp.faith_journey
-                ))
+    if payload.spiritual:
+        sp_dict = payload.spiritual.dict()
+        if sp_dict.get("baptism_date"):
+            sp_dict["baptism_date"] = datetime.combine(sp_dict["baptism_date"], datetime.min.time())
+        member_doc["spiritual_details"] = sp_dict
 
-            # 6. Insert Ministry Interests
-            if payload.ministry:
-                m = payload.ministry
-                insert_ministry_query = """
-                    INSERT INTO ministry_interests (
-                        member_id, gifts_talents, worship_team, youth_ministry, outreach_programs,
-                        hospitality_service, childrens_ministry, preaching_teaching, leadership_contact
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_ministry_query, (
-                    member_id, m.gifts_talents, m.worship_team, m.youth_ministry, m.outreach_programs,
-                    m.hospitality_service, m.childrens_ministry, m.preaching_teaching, m.leadership_contact
-                ))
+    if payload.ministry:
+        member_doc["ministry_interests"] = payload.ministry.dict()
 
-            # 7. Insert Communication Preferences
-            if payload.communication:
-                c = payload.communication
-                insert_comm_query = """
-                    INSERT INTO communication_preferences (
-                        member_id, receive_announcements, contact_sms, event_reminders, preferred_channel
-                    ) VALUES (%s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_comm_query, (
-                    member_id, c.receive_announcements, c.contact_sms, c.event_reminders, c.preferred_channel
-                ))
+    if payload.communication:
+        member_doc["communication_preferences"] = payload.communication.dict()
 
-            # 8. Insert Membership Commitments
-            if payload.commitment:
-                com = payload.commitment
-                insert_commit_query = """
-                    INSERT INTO membership_commitments (
-                        member_id, agree_guidelines, reviewed_values, code_conduct, speak_leaders, ready_active
-                    ) VALUES (%s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_commit_query, (
-                    member_id, com.agree_guidelines, com.reviewed_values, com.code_conduct, com.speak_leaders, com.ready_active
-                ))
+    if payload.commitment:
+        member_doc["membership_commitments"] = payload.commitment.dict()
 
-            # 9. Insert RSVP details if supplied
-            if payload.rsvp:
-                rsvp = payload.rsvp
-                insert_rsvp_query = """
-                    INSERT INTO fellowship_rsvps (
-                        member_id, person, spouse, child_1, child_2, child_3,
-                        guest_1, guest_2, guest_3, guest_4, guest_family_count, rsvp_date
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_rsvp_query, (
-                    member_id, rsvp.person, rsvp.spouse, rsvp.child_1, rsvp.child_2, rsvp.child_3,
-                    rsvp.guest_1, rsvp.guest_2, rsvp.guest_3, rsvp.guest_4, rsvp.guest_family_count, date.today()
-                ))
+    try:
+        result = db.members.insert_one(member_doc)
+        member_id = result.inserted_id
+    except DuplicateKeyError as e:
+        if "email" in str(e):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered.")
+        elif "contact" in str(e):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mobile number already registered.")
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Duplicate record found.")
 
-    return {"status": "success", "message": "Member registered successfully", "member_id": member_id}
+    if payload.rsvp:
+        rsvp_doc = payload.rsvp.dict()
+        rsvp_doc["member_id"] = member_id
+        rsvp_doc["rsvp_date"] = datetime.now()
+        db.fellowship_rsvps.insert_one(rsvp_doc)
+
+    return {"status": "success", "message": "Member registered successfully", "member_id": str(member_id)}
 
 @router.get("/events")
 def get_all_events():
     events = []
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            # 1. Fetch custom schedules from database
-            cursor.execute("SELECT * FROM calendar_events")
-            db_events = cursor.fetchall()
-            for de in db_events:
+    db = get_db()
+    
+    # 1. Fetch custom schedules from database
+    db_events = list(db.calendar_events.find())
+    for de in db_events:
+        events.append({
+            "id": f"event_{str(de['_id'])}",
+            "title": de["title"],
+            "description": de.get("description"),
+            "event_type": de["event_type"],
+            "event_date": de["event_date"].isoformat() if isinstance(de["event_date"], (datetime, date)) else de["event_date"],
+            "worship_leader": de.get("worship_leader"),
+            "preacher": de.get("preacher"),
+            "guest_preacher": de.get("guest_preacher"),
+            "guest_testimony": de.get("guest_testimony"),
+            "communion": bool(de.get("communion", False))
+        })
+
+    # Fetch members for birthdays/anniversaries
+    members = list(db.members.find({}, {"name": 1, "dob": 1, "spouse": 1, "children": 1}))
+    for m in members:
+        if m.get("dob"):
+            dt = m["dob"]
+            events.append({
+                "id": f"bday_member_{m['name']}_{dt.isoformat()[:10]}",
+                "title": f"🎂 Birthday: {m['name']}",
+                "description": "NLF Family Member Birthday",
+                "event_type": "birthday",
+                "event_date": dt.isoformat()[:10]
+            })
+        
+        spouse = m.get("spouse")
+        if spouse:
+            if spouse.get("dob"):
+                dt = spouse["dob"]
                 events.append({
-                    "id": f"event_{de['id']}",
-                    "title": de["title"],
-                    "description": de["description"],
-                    "event_type": de["event_type"],
-                    "event_date": de["event_date"].isoformat(),
-                    "worship_leader": de["worship_leader"],
-                    "preacher": de["preacher"],
-                    "guest_preacher": de["guest_preacher"],
-                    "guest_testimony": de["guest_testimony"],
-                    "communion": bool(de["communion"])
+                    "id": f"bday_spouse_{spouse['name']}_{dt.isoformat()[:10]}",
+                    "title": f"🎂 Birthday: {spouse['name']} (Spouse)",
+                    "description": "NLF Spouse Birthday",
+                    "event_type": "birthday",
+                    "event_date": dt.isoformat()[:10]
+                })
+            if spouse.get("anniversary"):
+                dt = spouse["anniversary"]
+                events.append({
+                    "id": f"anniv_{spouse['name']}_{dt.isoformat()[:10]}",
+                    "title": f"💍 Anniversary: {spouse['name']}",
+                    "description": "Wedding Anniversary",
+                    "event_type": "anniversary",
+                    "event_date": dt.isoformat()[:10]
+                })
+        
+        children = m.get("children", [])
+        for c in children:
+            if c.get("dob"):
+                dt = c["dob"]
+                events.append({
+                    "id": f"bday_child_{c['name']}_{dt.isoformat()[:10]}",
+                    "title": f"🎂 Birthday: {c['name']} (Child)",
+                    "description": "NLF Child Birthday",
+                    "event_type": "birthday",
+                    "event_date": dt.isoformat()[:10]
                 })
 
-            # 2. Fetch member birthdays
-            cursor.execute("SELECT name, dob FROM members")
-            members = cursor.fetchall()
-            for m in members:
-                if m["dob"]:
-                    events.append({
-                        "id": f"bday_member_{m['name']}_{m['dob']}",
-                        "title": f"🎂 Birthday: {m['name']}",
-                        "description": "NLF Family Member Birthday",
-                        "event_type": "birthday",
-                        "event_date": m["dob"].isoformat()
-                    })
-
-            # 3. Fetch spouse birthdays
-            cursor.execute("SELECT name, dob FROM spouses")
-            spouses = cursor.fetchall()
-            for s in spouses:
-                if s["dob"]:
-                    events.append({
-                        "id": f"bday_spouse_{s['name']}_{s['dob']}",
-                        "title": f"🎂 Birthday: {s['name']} (Spouse)",
-                        "description": "NLF Spouse Birthday",
-                        "event_type": "birthday",
-                        "event_date": s["dob"].isoformat()
-                    })
-
-            # 4. Fetch children birthdays
-            cursor.execute("SELECT name, dob FROM children")
-            children = cursor.fetchall()
-            for c in children:
-                if c["dob"]:
-                    events.append({
-                        "id": f"bday_child_{c['name']}_{c['dob']}",
-                        "title": f"🎂 Birthday: {c['name']} (Child)",
-                        "description": "NLF Child Birthday",
-                        "event_type": "birthday",
-                        "event_date": c["dob"].isoformat()
-                    })
-
-            # 5. Fetch wedding anniversaries
-            cursor.execute("SELECT name, anniversary FROM spouses")
-            anniversaries = cursor.fetchall()
-            for a in anniversaries:
-                if a["anniversary"]:
-                    events.append({
-                        "id": f"anniv_{a['name']}_{a['anniversary']}",
-                        "title": f"💍 Anniversary: {a['name']}",
-                        "description": "Wedding Anniversary",
-                        "event_type": "anniversary",
-                        "event_date": a["anniversary"].isoformat()
-                    })
-                    
     return events
 
 @router.post("/events", status_code=status.HTTP_201_CREATED)
 def create_custom_event(event: CalendarEventSchema):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            insert_query = """
-                INSERT INTO calendar_events (
-                    title, description, event_type, event_date, worship_leader, preacher, guest_preacher, guest_testimony, communion
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            cursor.execute(insert_query, (
-                event.title,
-                event.description,
-                event.event_type,
-                event.event_date,
-                event.worship_leader,
-                event.preacher,
-                event.guest_preacher,
-                event.guest_testimony,
-                event.communion
-            ))
+    db = get_db()
+    event_doc = event.dict()
+    event_doc["event_date"] = datetime.combine(event_doc["event_date"], datetime.min.time())
+    event_doc["created_at"] = datetime.now()
+    db.calendar_events.insert_one(event_doc)
     return {"status": "success", "message": "Event created successfully"}
 
 @router.get("/rsvp")
 def get_fellowship_rsvp_report():
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT 
-                    SUM(person) as total_members,
-                    SUM(spouse) as total_spouses,
-                    SUM(child_1 + child_2 + child_3) as total_children,
-                    SUM(guest_1 + guest_2 + guest_3 + guest_4) as total_guests,
-                    SUM(guest_family_count) as total_guest_families,
-                    COUNT(*) as total_submissions
-                FROM fellowship_rsvps
-            """)
-            counts = cursor.fetchone()
-            
-            # Formulate friendly counts
-            total = (
-                (counts["total_members"] or 0) +
-                (counts["total_spouses"] or 0) +
-                (counts["total_children"] or 0) +
-                (counts["total_guests"] or 0) +
-                (counts["total_guest_families"] or 0)
-            )
-            return {
-                "total_headcount": total,
-                "breakdown": {
-                    "members": int(counts["total_members"] or 0),
-                    "spouses": int(counts["total_spouses"] or 0),
-                    "children": int(counts["total_children"] or 0),
-                    "guests": int(counts["total_guests"] or 0) + int(counts["total_guest_families"] or 0)
-                },
-                "total_rsvp_forms": int(counts["total_submissions"] or 0)
+    db = get_db()
+    pipeline = [
+        {
+            "$group": {
+                "_id": None,
+                "total_members": {"$sum": {"$cond": ["$person", 1, 0]}},
+                "total_spouses": {"$sum": {"$cond": ["$spouse", 1, 0]}},
+                "total_child_1": {"$sum": {"$cond": ["$child_1", 1, 0]}},
+                "total_child_2": {"$sum": {"$cond": ["$child_2", 1, 0]}},
+                "total_child_3": {"$sum": {"$cond": ["$child_3", 1, 0]}},
+                "total_guest_1": {"$sum": {"$cond": ["$guest_1", 1, 0]}},
+                "total_guest_2": {"$sum": {"$cond": ["$guest_2", 1, 0]}},
+                "total_guest_3": {"$sum": {"$cond": ["$guest_3", 1, 0]}},
+                "total_guest_4": {"$sum": {"$cond": ["$guest_4", 1, 0]}},
+                "total_guest_families": {"$sum": "$guest_family_count"},
+                "total_submissions": {"$sum": 1}
             }
+        }
+    ]
+    result = list(db.fellowship_rsvps.aggregate(pipeline))
+    if not result:
+        counts = {
+            "total_members": 0, "total_spouses": 0, 
+            "total_child_1": 0, "total_child_2": 0, "total_child_3": 0,
+            "total_guest_1": 0, "total_guest_2": 0, "total_guest_3": 0, "total_guest_4": 0,
+            "total_guest_families": 0, "total_submissions": 0
+        }
+    else:
+        counts = result[0]
+
+    total_children = counts.get("total_child_1", 0) + counts.get("total_child_2", 0) + counts.get("total_child_3", 0)
+    total_guests = (counts.get("total_guest_1", 0) + counts.get("total_guest_2", 0) + 
+                    counts.get("total_guest_3", 0) + counts.get("total_guest_4", 0) + 
+                    counts.get("total_guest_families", 0))
+
+    total = counts.get("total_members", 0) + counts.get("total_spouses", 0) + total_children + total_guests
+    
+    return {
+        "total_headcount": total,
+        "breakdown": {
+            "members": counts.get("total_members", 0),
+            "spouses": counts.get("total_spouses", 0),
+            "children": total_children,
+            "guests": total_guests
+        },
+        "total_rsvp_forms": counts.get("total_submissions", 0)
+    }
 
 @router.get("/rsvp/{email}")
 def get_member_rsvp_details(email: str):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            # 1. Fetch member details
-            cursor.execute("SELECT id, name, is_married FROM members WHERE email = %s", (email,))
-            member = cursor.fetchone()
-            if not member:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="No member found with this email. Please register first."
-                )
-            member_id = member["id"]
-            
-            # 2. Count children
-            cursor.execute("SELECT COUNT(*) as count FROM children WHERE member_id = %s", (member_id,))
-            children_count = cursor.fetchone()["count"]
-            
-            # 3. Fetch existing RSVP details
-            cursor.execute("SELECT * FROM fellowship_rsvps WHERE member_id = %s", (member_id,))
-            rsvp = cursor.fetchone()
-            
-            # Convert rsvp row to standard dict
-            rsvp_dict = None
-            if rsvp:
-                rsvp_dict = {
-                    "person": bool(rsvp["person"]),
-                    "spouse": bool(rsvp["spouse"]),
-                    "child_1": bool(rsvp["child_1"]),
-                    "child_2": bool(rsvp["child_2"]),
-                    "child_3": bool(rsvp["child_3"]),
-                    "guest_1": bool(rsvp["guest_1"]),
-                    "guest_2": bool(rsvp["guest_2"]),
-                    "guest_3": bool(rsvp["guest_3"]),
-                    "guest_4": bool(rsvp["guest_4"]),
-                    "guest_family_count": int(rsvp["guest_family_count"] or 0)
-                }
-            
-            return {
-                "id": member_id,
-                "name": member["name"],
-                "has_spouse": bool(member["is_married"]),
-                "children_count": int(children_count),
-                "rsvp": rsvp_dict
-            }
+    db = get_db()
+    member = db.members.find_one({"email": email})
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No member found with this email. Please register first."
+        )
+    
+    member_id = member["_id"]
+    children_count = len(member.get("children", []))
+    
+    rsvp = db.fellowship_rsvps.find_one({"member_id": member_id})
+    rsvp_dict = None
+    if rsvp:
+        rsvp_dict = {
+            "person": bool(rsvp.get("person")),
+            "spouse": bool(rsvp.get("spouse")),
+            "child_1": bool(rsvp.get("child_1")),
+            "child_2": bool(rsvp.get("child_2")),
+            "child_3": bool(rsvp.get("child_3")),
+            "guest_1": bool(rsvp.get("guest_1")),
+            "guest_2": bool(rsvp.get("guest_2")),
+            "guest_3": bool(rsvp.get("guest_3")),
+            "guest_4": bool(rsvp.get("guest_4")),
+            "guest_family_count": int(rsvp.get("guest_family_count", 0))
+        }
+    
+    return {
+        "id": str(member_id),
+        "name": member["name"],
+        "has_spouse": bool(member.get("is_married")),
+        "children_count": children_count,
+        "rsvp": rsvp_dict
+    }
 
 @router.post("/rsvp")
 def submit_or_update_rsvp(email: str, rsvp: FellowshipRsvpsSchema):
-    with get_db() as conn:
-        with conn.cursor() as cursor:
-            # First find member ID by email
-            cursor.execute("SELECT id FROM members WHERE email = %s", (email,))
-            row = cursor.fetchone()
-            if not row:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="No member found with this email. Please register first."
-                )
-            member_id = row["id"]
-
-            # Check if RSVP exists
-            cursor.execute("SELECT id FROM fellowship_rsvps WHERE member_id = %s", (member_id,))
-            exists = cursor.fetchone()
-
-            if exists:
-                update_query = """
-                    UPDATE fellowship_rsvps SET
-                        person = %s, spouse = %s, child_1 = %s, child_2 = %s, child_3 = %s,
-                        guest_1 = %s, guest_2 = %s, guest_3 = %s, guest_4 = %s, guest_family_count = %s,
-                        rsvp_date = %s
-                    WHERE member_id = %s
-                """
-                cursor.execute(update_query, (
-                    rsvp.person, rsvp.spouse, rsvp.child_1, rsvp.child_2, rsvp.child_3,
-                    rsvp.guest_1, rsvp.guest_2, rsvp.guest_3, rsvp.guest_4, rsvp.guest_family_count,
-                    date.today(), member_id
-                ))
-                msg = "RSVP updated successfully"
-            else:
-                insert_query = """
-                    INSERT INTO fellowship_rsvps (
-                        member_id, person, spouse, child_1, child_2, child_3,
-                        guest_1, guest_2, guest_3, guest_4, guest_family_count, rsvp_date
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                cursor.execute(insert_query, (
-                    member_id, rsvp.person, rsvp.spouse, rsvp.child_1, rsvp.child_2, rsvp.child_3,
-                    rsvp.guest_1, rsvp.guest_2, rsvp.guest_3, rsvp.guest_4, rsvp.guest_family_count,
-                    date.today()
-                ))
-                msg = "RSVP registered successfully"
+    db = get_db()
+    member = db.members.find_one({"email": email})
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No member found with this email. Please register first."
+        )
+    
+    member_id = member["_id"]
+    rsvp_doc = rsvp.dict()
+    rsvp_doc["rsvp_date"] = datetime.now()
+    
+    existing = db.fellowship_rsvps.find_one({"member_id": member_id})
+    if existing:
+        db.fellowship_rsvps.update_one(
+            {"member_id": member_id},
+            {"$set": rsvp_doc}
+        )
+        msg = "RSVP updated successfully"
+    else:
+        rsvp_doc["member_id"] = member_id
+        db.fellowship_rsvps.insert_one(rsvp_doc)
+        msg = "RSVP registered successfully"
 
     return {"status": "success", "message": msg}
