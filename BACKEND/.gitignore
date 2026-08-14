@@ -1,9 +1,8 @@
 # File to ignore the Large Files inside the GIT.
 
 # Ignore Virtual environment
-.venv/
-venv/
-env/
-
+nlf_temp_v
+.env
+conn_test.py
 # Ignore Python Cache
 __pycache__/
