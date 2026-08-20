@@ -6,3 +6,5 @@ nlf_temp_v
 conn_test.py
 # Ignore Python Cache
 __pycache__/
+
+venv
