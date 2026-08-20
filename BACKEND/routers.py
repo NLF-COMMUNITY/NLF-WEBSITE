@@ -45,30 +45,23 @@ router = APIRouter()
 
 @router.post("/auth/login")
 def login(payload: dict):
-    try:
-        contact = payload.get("contact")
-        password = payload.get("password")
-
-        db = get_db()
-        user = db.members.find_one({"contact": contact})
-
-        if not user or not pwd_context.verify(password, user['password_hash']):
-            raise HTTPException(status_code=401, detail="Invalid mobile number or password")
-
-        user_id_str = str(user["_id"])
-        del user["password_hash"]
-        user["_id"] = user_id_str
-
-        return {
-            "access_token": create_access_token(user_id_str),
-            "user": user
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        # TEMPORARY: surface the real exception instead of a generic 500 so we can
-        # diagnose the production-only crash. Remove once the root cause is fixed.
-        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
+    contact = payload.get("contact")
+    password = payload.get("password")
+    
+    db = get_db()
+    user = db.members.find_one({"contact": contact})
+    
+    if not user or not pwd_context.verify(password, user['password_hash']):
+        raise HTTPException(status_code=401, detail="Invalid mobile number or password")
+    
+    user_id_str = str(user["_id"])
+    del user["password_hash"]
+    user["_id"] = user_id_str
+    
+    return {
+        "access_token": create_access_token(user_id_str),
+        "user": user
+    }
 
 @router.post("/auth/admin/login")
 def admin_login(payload: AdminLoginSchema):
