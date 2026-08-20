@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 # Load variables from .env when running locally
 load_dotenv()
 
-
+# 
 class Settings:
 
     # Application
