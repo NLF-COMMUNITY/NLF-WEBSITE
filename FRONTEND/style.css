@@ -268,6 +268,29 @@ h3,
     gap: 20px;
 }
 
+.nav-menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-main);
+    padding: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+.nav-menu-toggle .close-icon {
+    display: none;
+}
+
+.nav-menu-toggle.active .menu-icon {
+    display: none;
+}
+
+.nav-menu-toggle.active .close-icon {
+    display: block;
+}
+
 .nav-link {
     text-decoration: none;
     color: var(--text-muted);
@@ -1189,8 +1212,18 @@ textarea:focus {
         gap: 15px;
     }
 
+    .step-indicator {
+        flex: 0 0 auto;
+        min-width: 64px;
+    }
+
     .step-line {
         display: none;
+    }
+
+    .hero {
+        padding: 80px 20px;
+        border-radius: 0 0 32px 32px;
     }
 
     .hero h1 {
@@ -1201,11 +1234,194 @@ textarea:focus {
         font-size: 20px;
     }
 
+    .hero-tagline {
+        font-size: 16px;
+    }
+
+    .hero-actions {
+        flex-wrap: wrap;
+    }
+
     .portal-tab-content {
         padding: 20px;
     }
 
+    .portal-container {
+        margin: 30px auto;
+    }
+
     .rsvp-search-row {
         flex-direction: column;
+    }
+
+    .rsvp-search-row input {
+        max-width: 100%;
+    }
+
+    /* Mobile Hamburger Navigation */
+    .nav-menu-toggle {
+        display: inline-flex;
+    }
+
+    .nav-links {
+        position: fixed;
+        top: 64px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        background: var(--bg-color);
+        border-bottom: 1px solid var(--border);
+        box-shadow: var(--shadow-hover);
+        padding: 10px 20px;
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transition: max-height 0.3s ease, opacity 0.2s ease;
+        z-index: 99;
+    }
+
+    .nav-links.mobile-open {
+        max-height: calc(100vh - 64px);
+        overflow-y: auto;
+        opacity: 1;
+        pointer-events: auto;
+        padding: 10px 20px 20px;
+    }
+
+    .nav-link {
+        width: 100%;
+        text-align: left;
+        padding: 12px 16px;
+    }
+
+    .theme-toggle-btn {
+        margin: 8px 0 0 10px;
+    }
+
+    .dashboard-container {
+        margin: 40px auto;
+    }
+
+    .section-title {
+        font-size: 26px;
+    }
+
+    .calendar-header-panel {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .calendar-header-panel .primary-btn {
+        width: 100%;
+    }
+
+    .calendar-cell {
+        min-height: 64px;
+        padding: 6px;
+    }
+
+    .cell-day-num {
+        font-size: 12px;
+    }
+
+    .calendar-grid-header {
+        font-size: 10px;
+        padding: 8px 0;
+    }
+
+    .modal-content {
+        padding: 24px;
+        max-height: 85vh;
+        overflow-y: auto;
+    }
+
+    .stepper-actions {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
+
+@media(max-width: 480px) {
+
+    .hero {
+        padding: 60px 16px;
+    }
+
+    .hero h1 {
+        font-size: 26px;
+    }
+
+    .hero .subtitle {
+        font-size: 17px;
+    }
+
+    .hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .hero-actions .primary-btn,
+    .hero-actions .secondary-btn-outline {
+        width: 100%;
+        text-align: center;
+    }
+
+    .section-title {
+        font-size: 22px;
+    }
+
+    .dashboard-container,
+    .portal-container {
+        padding: 0 14px;
+    }
+
+    .widget-card,
+    .portal-tab-content {
+        padding: 16px;
+    }
+
+    .card-box,
+    .spiritual-box,
+    .event-details-panel,
+    .coordinator-box {
+        padding: 16px;
+    }
+
+    .form-grid,
+    .nested-grid,
+    .checkbox-grid {
+        gap: 14px;
+    }
+
+    .stepper-progress {
+        padding: 10px 14px;
+        gap: 10px;
+    }
+
+    .step-indicator label {
+        font-size: 9px;
+    }
+
+    .modal-content {
+        padding: 18px;
+        width: 94%;
+    }
+
+    .calendar-cell {
+        min-height: 48px;
+        padding: 4px;
+    }
+
+    .cell-events-dots {
+        gap: 2px;
+    }
+
+    .rsvp-metric .metric-number {
+        font-size: 40px;
     }
 }

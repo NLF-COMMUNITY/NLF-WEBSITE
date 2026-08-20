@@ -24,7 +24,11 @@
     <nav class="navbar">
         <div class="nav-container">
             <a href="index.html" class="logo">NLF Chennai</a>
-            <div class="nav-links">
+            <button id="navMenuToggle" class="nav-menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks">
+                <i data-lucide="menu" class="menu-icon"></i>
+                <i data-lucide="x" class="close-icon"></i>
+            </button>
+            <div class="nav-links" id="navLinks">
                 <a href="index.html" class="nav-link">Home</a>
                 <a href="#" id="tab-link-register" class="nav-link active">Registration</a>
                 <a href="#" id="tab-link-calendar" class="nav-link">Calendar</a>

@@ -1179,4 +1179,23 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.setItem("nlf_theme", isDark ? "dark" : "light");
         });
     }
+
+    // 4. Mobile Nav Menu Toggle
+    const navToggle = document.getElementById("navMenuToggle");
+    const navLinks = document.getElementById("navLinks");
+    if (navToggle && navLinks) {
+        const closeMenu = () => {
+            navLinks.classList.remove("mobile-open");
+            navToggle.classList.remove("active");
+            navToggle.setAttribute("aria-expanded", "false");
+        };
+        navToggle.addEventListener("click", () => {
+            const isOpen = navLinks.classList.toggle("mobile-open");
+            navToggle.classList.toggle("active", isOpen);
+            navToggle.setAttribute("aria-expanded", String(isOpen));
+        });
+        navLinks.querySelectorAll(".nav-link").forEach(link => {
+            link.addEventListener("click", closeMenu);
+        });
+    }
 });
