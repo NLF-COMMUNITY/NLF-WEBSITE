@@ -56,7 +56,7 @@ const ApiService = {
                 body: JSON.stringify(data),
                 signal: controller.signal
             });
-            if (response.status === 401) {
+            if (response.status === 401 && !endpoint.startsWith("/auth/login")) {
                 Auth.logout();
             }
             const result = await response.json();
