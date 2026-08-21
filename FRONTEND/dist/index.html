@@ -3,118 +3,443 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Welcome to New Life Fellowship Church App. Register, view the church calendar, and RSVP for the fellowship lunch.">
-    <meta name="theme-color" content="#6366f1">
-    <title>NLF Chennai | Church Portal</title>
+    <title>New Life Fellowship (NLF) Chennai | Welcome Home</title>
+    <meta name="description" content="Welcome to New Life Fellowship (NLF) Chennai — A Christ-centered community dedicated to authentic worship, discipleship, and loving fellowship. Join us this Sunday!">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
         const savedTheme = localStorage.getItem("nlf_theme") || "light";
-        if (savedTheme === "dark") {
-            document.documentElement.classList.add("dark");
-        } else {
-            document.documentElement.classList.remove("dark");
-        }
+        if (savedTheme === "dark") document.documentElement.classList.add("dark");
+        else document.documentElement.classList.remove("dark");
     </script>
-  <script type="module" crossorigin src="/assets/style-DGidkvcW.js"></script>
-  <script type="module" crossorigin src="/assets/main-RzW5yY0H.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/style-D9IlvU-c.css">
+  <script type="module" crossorigin src="/assets/style-B-dGqMRu.js"></script>
+  <script type="module" crossorigin src="/assets/main-Btfej94o.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/style-f5o1Dvfn.css">
 </head>
-<body class="landing-body font-inter">
+<body>
 
-    <!-- Premium Glassmorphic Navigation -->
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="index.html" class="logo">NLF Chennai</a>
-            <button id="navMenuToggle" class="nav-menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks">
-                <i data-lucide="menu" class="menu-icon"></i>
-                <i data-lucide="x" class="close-icon"></i>
-            </button>
-            <div class="nav-links" id="navLinks">
-                <a href="index.html" class="nav-link active">Home</a>
-                <a href="home.html?tab=register" class="nav-link">Registration</a>
-                <a href="home.html?tab=calendar" class="nav-link">Calendar</a>
-                <a href="home.html?tab=rsvp" class="nav-link">Fellowship RSVP</a>
-                <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle theme">
+    <!-- ==================== MAIN HEADER ==================== -->
+    <header class="main-header">
+        <div class="container nav-container">
+            <a href="index.html" class="brand-logo">
+                <img src="/assets/images-DsYTNMBJ.png" alt="NLF Logo">
+                <span class="brand-text">NLF Chennai</span>
+            </a>
+
+            <nav>
+                <div class="nav-links" id="navLinks">
+                    <a href="#about" class="nav-link">About Us</a>
+                    <a href="#services" class="nav-link">Services</a>
+                    <a href="#sermons" class="nav-link">Sermons</a>
+                    <a href="#ministries" class="nav-link">Ministries</a>
+                    <a href="#schedule" class="nav-link">Schedule</a>
+                    <a href="#prayer" class="nav-link">Prayer</a>
+                    <a href="#faq" class="nav-link">FAQ</a>
+                </div>
+            </nav>
+
+            <div class="nav-actions">
+                <button id="theme-toggle" class="theme-toggle-btn" type="button" aria-label="Toggle theme">
                     <i data-lucide="sun" class="sun-icon"></i>
                     <i data-lucide="moon" class="moon-icon"></i>
                 </button>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Glowing Hero Banner -->
-    <header class="hero">
-        <div class="hero-content">
-            <h1>New Life Fellowship</h1>
-            <p class="subtitle"> Chennai</p>
-            <p class="hero-tagline">A place to grow in faith, connect with family, and serve our community together.</p>
-            <div class="hero-actions">
-                <a href="home.html?tab=register" class="primary-btn">Register Member</a>
-                <a href="home.html?tab=rsvp" class="secondary-btn-outline">Join Fellowship</a>
+                <a href="home.html?tab=register" class="primary-btn">
+                    <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
+                    <span>Member Portal</span>
+                </a>
+                <button id="navMenuToggle" class="nav-menu-toggle" type="button" aria-label="Toggle navigation">
+                    <i data-lucide="menu" class="menu-icon" style="width:20px;height:20px;"></i>
+                    <i data-lucide="x" class="close-icon" style="width:20px;height:20px;"></i>
+                </button>
             </div>
         </div>
     </header>
 
-    <!-- Interactive Live Dashboard Widgets -->
-    <main class="dashboard-container container">
-        <h2 class="section-title">Church Dashboard</h2>
-
-        <div class="dashboard-grid">
-            <!-- Event Highlight Widget -->
-            <div class="dashboard-card widget-card">
-                <div class="card-header">
-                    <div class="card-badge">HIGHLIGHT</div>
-                    <i data-lucide="calendar-days" class="card-icon"></i>
-                </div>
-                <h3>Upcoming Services</h3>
-                <div id="upcomingEventsWidget" class="widget-list">
-                    <p class="loading-placeholder">Fetching schedule...</p>
-                </div>
-                <a href="home.html?tab=calendar" class="card-link">View Calendar →</a>
+    <!-- ==================== HERO SECTION ==================== -->
+    <section class="hero-section text-center">
+        <div class="container">
+            <div class="hero-pill-badge">
+                <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+                <span>Welcome to New Life Fellowship • Chennai</span>
+            </div>
+            
+            <h1 class="hero-title">A Place to Belong, Believe, and Become.</h1>
+            <p class="hero-subtitle">We are a vibrant, Christ-centered family in Chennai passionate about heartfelt worship, transformative discipleship, and loving community outreach.</p>
+            
+            <div class="hero-actions">
+                <a href="#services" class="primary-btn">
+                    <i data-lucide="calendar" style="width:16px;height:16px;"></i>
+                    <span>Join Us This Sunday</span>
+                </a>
+                <a href="home.html?tab=register" class="secondary-btn">
+                    <i data-lucide="clipboard-check" style="width:16px;height:16px;"></i>
+                    <span>Register Membership</span>
+                </a>
+                <a href="home.html?tab=rsvp" class="secondary-btn">
+                    <i data-lucide="utensils" style="width:16px;height:16px;"></i>
+                    <span>Fellowship Lunch RSVP</span>
+                </a>
             </div>
 
-            <!-- Fellowship RSVP Count Widget -->
-            <div class="dashboard-card widget-card">
-                <div class="card-header">
-                    <div class="card-badge success">FELLOWSHIP</div>
-                    <i data-lucide="users" class="card-icon"></i>
+            <!-- Live Animated Stat Counters -->
+            <div class="hero-stats-grid">
+                <div class="hero-stat-card">
+                    <div class="hero-stat-num" id="counterMembers">250+</div>
+                    <div class="hero-stat-label">Active Family Members</div>
                 </div>
-                <h3>Community RSVP</h3>
-                <p class="widget-desc">Join us this Saturday! Let us know if your family is attending to help us plan the food count.</p>
-                <div class="rsvp-metric">
-                    <span id="rsvpHeadcount" class="metric-number">--</span>
-                    <span class="metric-label">Members & Guests RSVP'd</span>
+                <div class="hero-stat-card">
+                    <div class="hero-stat-num" id="counterServices">3</div>
+                    <div class="hero-stat-label">Weekly Gatherings</div>
                 </div>
-                <div id="rsvpBreakdownWidget" class="rsvp-breakdown-mini">
-                    <!-- Loaded dynamically -->
+                <div class="hero-stat-card">
+                    <div class="hero-stat-num" id="counterFellowship">100%</div>
+                    <div class="hero-stat-label">Community & Grace</div>
                 </div>
-                <a href="home.html?tab=rsvp" class="card-link">Update your RSVP →</a>
             </div>
         </div>
+    </section>
 
-        <section class="about-section">
-            <div class="about-card">
-                <div class="icon-box"><i data-lucide="church"></i></div>
-                <h3>Our Mission</h3>
-                <p>To spread love, foster deep community connections, and support one another through life's journey. Registration helps us care for, connect, and support everyone effectively.</p>
+    <!-- ==================== SERVICE TIMES ==================== -->
+    <section id="services" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Worship With Us</span>
+                <h2 class="section-title">Weekly Service Gatherings</h2>
+                <p class="section-description">Join our church family in person for uplifting worship, inspirational biblical teaching, and fellowship.</p>
             </div>
-            <div class="about-card">
-                <div class="icon-box"><i data-lucide="calendar-heart"></i></div>
-                <h3>Stay Connected</h3>
-                <p>Registering ensures your family's milestone events (birthdays and anniversaries) are automatically noted on our community calendar, keeping us connected.</p>
-            </div>
-        </section>
-    </main>
 
-    <footer class="footer" style="padding: 20px; text-align: center; border-top: 1px solid var(--border); margin-top: 40px;">
-        <p>&copy; 2026 New Life Fellowship Chennai. All Rights Reserved. | <a href="admin.html" style="color:var(--primary); text-decoration:none; font-weight:600;">Admin Portal</a></p>
+            <div class="service-times-box">
+                <div>
+                    <h3 style="font-size:24px;color:#fff;margin-bottom:6px;">Sunday Celebration Service</h3>
+                    <p style="color:rgba(255,255,255,0.75);margin-bottom:20px;font-size:14px;">Our primary family gathering filled with praise, scriptural teaching, and weekly fellowship lunch.</p>
+                    
+                    <div class="service-time-slot">
+                        <span class="service-time-badge">Main Worship</span>
+                        <div style="font-size:19px;font-weight:800;color:#fff;">Every Sunday • 9:30 AM – 11:30 AM</div>
+                        <div style="font-size:13px;color:rgba(255,255,255,0.7);margin-top:3px;">Followed immediately by Community Fellowship Lunch</div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="service-time-slot" style="margin-bottom:14px;">
+                        <span class="service-time-badge" style="background:#0284c7;">Midweek Prayer</span>
+                        <div style="font-size:17px;font-weight:700;color:#fff;">Wednesday • 7:00 PM – 8:30 PM</div>
+                        <div style="font-size:12.5px;color:rgba(255,255,255,0.7);margin-top:2px;">Intercessory prayer and word meditation</div>
+                    </div>
+
+                    <div class="service-time-slot">
+                        <span class="service-time-badge" style="background:#10b981;">Youth & Kids</span>
+                        <div style="font-size:17px;font-weight:700;color:#fff;">Sunday • 11:30 AM – 12:30 PM</div>
+                        <div style="font-size:12.5px;color:rgba(255,255,255,0.7);margin-top:2px;">Sunday School & Young Adults Discipleship</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== LATEST SERMON SHOWCASE ==================== -->
+    <section id="sermons" class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Watch & Listen</span>
+                <h2 class="section-title">Latest Message Series</h2>
+                <p class="section-description">Catch up on our current preaching series exploring the depths of God's Word.</p>
+            </div>
+
+            <div class="sermon-showcase-box">
+                <div class="sermon-media-thumb">
+                    <button class="sermon-play-btn" aria-label="Listen to sermon">
+                        <i data-lucide="play" style="width:26px;height:26px;margin-left:4px;"></i>
+                    </button>
+                </div>
+                <div>
+                    <span style="background:rgba(245,158,11,0.2);color:var(--gold);padding:4px 12px;border-radius:var(--radius-full);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;">Current Sermon Series</span>
+                    <h3 style="font-size:26px;font-weight:800;color:#fff;margin:12px 0 8px;">Walking in Covenant Grace</h3>
+                    <p style="color:rgba(255,255,255,0.8);font-size:14.5px;line-height:1.6;margin-bottom:16px;">
+                        "For by grace you have been saved through faith. And this is not your own doing; it is the gift of God." — <em>Ephesians 2:8-10</em>
+                    </p>
+                    <div style="display:flex;gap:18px;align-items:center;color:rgba(255,255,255,0.7);font-size:13px;flex-wrap:wrap;margin-bottom:20px;">
+                        <span>🎙 <strong>Pastor John Doe</strong></span>
+                        <span>⏱ <strong>42 mins</strong></span>
+                        <span>📅 <strong>Last Sunday</strong></span>
+                    </div>
+                    <a href="home.html?tab=calendar" class="primary-btn" style="background:#ffffff;color:var(--primary);font-weight:700;">
+                        <i data-lucide="calendar" style="width:15px;height:15px;"></i>
+                        <span>View All Scheduled Messages</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== NEW HERE? PLAN YOUR VISIT ==================== -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">First Time?</span>
+                <h2 class="section-title">What to Expect When You Visit</h2>
+                <p class="section-description">We want your first visit to NLF Chennai to be warm, uplifting, and memorable for your whole family.</p>
+            </div>
+
+            <div class="feature-grid-3">
+                <div class="feature-card">
+                    <div class="feature-icon-box">
+                        <i data-lucide="door-open" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Warm Hospitality</h3>
+                    <p class="feature-desc">Our welcome team is here to assist you with seating, answer questions, and make you feel right at home from the moment you arrive.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:var(--accent-light);color:var(--accent);">
+                        <i data-lucide="baby" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Safe Kids Ministry</h3>
+                    <p class="feature-desc">Engaging, safe, and biblically sound programs for toddlers through pre-teens during the Sunday service hours.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:var(--success-light);color:var(--success);">
+                        <i data-lucide="utensils" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Fellowship Lunch</h3>
+                    <p class="feature-desc">Join us right after the Sunday service for a complimentary community lunch. It's the best time to meet pastors and make lifelong friends.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== MINISTRIES ==================== -->
+    <section id="ministries" class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Get Involved</span>
+                <h2 class="section-title">Church Ministries</h2>
+                <p class="section-description">Discover where you and your family can connect, grow, and serve God's kingdom in Chennai.</p>
+            </div>
+
+            <div class="feature-grid-3">
+                <div class="feature-card">
+                    <div class="feature-icon-box">
+                        <i data-lucide="music" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Worship & Creative Arts</h3>
+                    <p class="feature-desc">Passionate musicians, vocalists, and sound engineers leading the congregation into intimate encounters with God.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:var(--accent-light);color:var(--accent);">
+                        <i data-lucide="smile" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Children's Ministry</h3>
+                    <p class="feature-desc">Nurturing the next generation through age-tailored Bible stories, fun activities, songs, and prayer mentoring.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:var(--gold-light);color:var(--gold);">
+                        <i data-lucide="zap" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Youth & Young Adults</h3>
+                    <p class="feature-desc">Empowering teens and college students to live purpose-driven lives anchored in faith and Christian brotherhood.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:var(--success-light);color:var(--success);">
+                        <i data-lucide="heart-handshake" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Hospitality & Care</h3>
+                    <p class="feature-desc">Welcoming newcomers, coordinating fellowship lunches, and offering pastoral home visits to families in need.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:rgba(236,72,153,0.15);color:#ec4899;">
+                        <i data-lucide="globe" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Outreach & Missions</h3>
+                    <p class="feature-desc">Sharing the love of Christ with the city of Chennai through community service, medical camps, and gospel initiatives.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon-box" style="background:rgba(139,92,246,0.15);color:#8b5cf6;">
+                        <i data-lucide="book-open" style="width:24px;height:24px;"></i>
+                    </div>
+                    <h3 class="feature-title">Discipleship & Bible Study</h3>
+                    <p class="feature-desc">In-depth study of God's Word designed to strengthen your spiritual roots, theological clarity, and daily walk.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== UPCOMING SCHEDULE ==================== -->
+    <section id="schedule" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Live Calendar</span>
+                <h2 class="section-title">Upcoming Services & Preaching</h2>
+                <p class="section-description">Stay updated with our weekly preaching itinerary, guest ministers, and celebration milestones.</p>
+            </div>
+
+            <div style="max-width:740px;margin:0 auto;" id="upcomingEventsWidget">
+                <div class="feature-card" style="text-align:center;padding:36px;">
+                    <div class="loader-spinner" style="margin:0 auto 12px;"></div>
+                    <p>Loading scheduled preaching and milestones...</p>
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <a href="home.html?tab=calendar" class="primary-btn">
+                    <i data-lucide="calendar" style="width:16px;height:16px;"></i>
+                    <span>Open Interactive Church Calendar →</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== PRAYER REQUEST SECTION ==================== -->
+    <section id="prayer" class="section section-alt">
+        <div class="container">
+            <div class="card-box" style="max-width:700px;margin:0 auto;">
+                <div class="section-header" style="margin-bottom:24px;">
+                    <span class="section-tag">Pastoral Care</span>
+                    <h2 class="section-title" style="font-size:26px;">Need Prayer?</h2>
+                    <p class="section-description">Our pastoral team and intercessory prayer ministry pray over every request submitted.</p>
+                </div>
+
+                <form id="publicPrayerForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="prayerName">Your Name *</label>
+                            <input type="text" id="prayerName" required placeholder="Full name">
+                        </div>
+                        <div class="form-group">
+                            <label for="prayerContact">Mobile Contact (Optional)</label>
+                            <input type="tel" id="prayerContact" placeholder="10-digit number">
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="prayerCategory">Prayer Category</label>
+                            <select id="prayerCategory">
+                                <option value="healing">Healing & Health</option>
+                                <option value="family">Family & Marriage</option>
+                                <option value="salvation">Salvation of Loved Ones</option>
+                                <option value="financial">Job / Financial Breakthrough</option>
+                                <option value="general" selected>General Thanksgiving / Prayer</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="prayerText">Your Prayer Request *</label>
+                            <textarea id="prayerText" rows="3" required placeholder="Share your prayer need in confidence..."></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" id="submitPrayerBtn" class="primary-btn mt-3" style="width:100%;">
+                        <i data-lucide="send" style="width:15px;height:15px;"></i>
+                        <span>Submit Prayer Request</span>
+                    </button>
+                    <p id="prayerFeedback" class="mt-2 text-center" style="font-size:13.5px;font-weight:600;display:none;"></p>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== FAQ SECTION ==================== -->
+    <section id="faq" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Answers</span>
+                <h2 class="section-title">Frequently Asked Questions</h2>
+                <p class="section-description">Got questions about visiting NLF Chennai? We're here to help.</p>
+            </div>
+
+            <div class="faq-grid">
+                <div class="faq-item">
+                    <button class="faq-question">
+                        <span>What time do Sunday services start?</span>
+                        <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+                    </button>
+                    <div class="faq-answer">
+                        Our main Sunday worship service starts promptly at 9:30 AM IST and concludes at 11:30 AM, followed immediately by our community fellowship lunch.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <button class="faq-question">
+                        <span>Is there a program for children and youth?</span>
+                        <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+                    </button>
+                    <div class="faq-answer">
+                        Yes! We have Sunday School for children aged 3–12, and a dedicated Youth Discipleship gathering every Sunday at 11:30 AM.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <button class="faq-question">
+                        <span>Do I need to register before attending a service?</span>
+                        <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+                    </button>
+                    <div class="faq-answer">
+                        Everyone is welcome! Registration is only required if you would like to become an active church member or reserve a family headcount for our Sunday fellowship lunch.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <button class="faq-question">
+                        <span>How can I take Believer's Water Baptism?</span>
+                        <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+                    </button>
+                    <div class="faq-answer">
+                        You can register your interest through the Member Portal registration form, or speak directly with our pastoral team after any Sunday gathering.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="main-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <div class="brand-logo" style="margin-bottom:14px;">
+                        <img src="/assets/images-DsYTNMBJ.png" alt="NLF Logo">
+                        <span class="brand-text">NLF Chennai</span>
+                    </div>
+                    <p style="font-size:14px;max-width:300px;">A vibrant, Christ-centered church community gathering in Chennai to worship, serve, and grow together.</p>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#about">About Us</a></li>
+                        <li><a href="#services">Service Timings</a></li>
+                        <li><a href="#sermons">Latest Sermons</a></li>
+                        <li><a href="#ministries">Ministries</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Member Hub</h4>
+                    <ul>
+                        <li><a href="home.html?tab=register">Register Membership</a></li>
+                        <li><a href="home.html?tab=rsvp">Fellowship RSVP</a></li>
+                        <li><a href="home.html?tab=login">Member Login</a></li>
+                        <li><a href="admin.html">Admin Center</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Gathering Location</h4>
+                    <p style="font-size:14px;margin-bottom:6px;"><strong>NLF Chennai Gathering Hall</strong></p>
+                    <p style="font-size:13px;color:var(--text-muted);">Chennai, Tamil Nadu, India</p>
+                    <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">Sundays at 9:30 AM IST</p>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <div>© 2026 New Life Fellowship Chennai. All rights reserved.</div>
+                <div>To God be all the glory.</div>
+            </div>
+        </div>
     </footer>
-
-    <script>
-      lucide.createIcons();
-    </script>
+
+    <script>lucide.createIcons();</script>
 </body>
 </html>

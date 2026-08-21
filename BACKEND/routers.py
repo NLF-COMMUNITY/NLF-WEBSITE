@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status, Header, Depends
 from database import get_db, pwd_context
-from schemas import RegistrationPayload, CalendarEventSchema, FellowshipRsvpsSchema, AdminLoginSchema
+from schemas import RegistrationPayload, CalendarEventSchema, FellowshipRsvpsSchema, AdminLoginSchema, PrayerRequestSchema
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
 import jwt
@@ -418,3 +418,92 @@ def submit_or_update_rsvp(email: str, rsvp: FellowshipRsvpsSchema):
         msg = "RSVP registered successfully"
 
     return {"status": "success", "message": msg}
+
+
+# ============================================================
+# Admin Stats Endpoint
+# ============================================================
+
+@router.get("/admin/stats", dependencies=[Depends(verify_admin_token)])
+def get_admin_stats():
+    """
+    Returns summary statistics for the admin dashboard:
+    - Total registered members
+    - Total RSVP submissions
+    - Upcoming events count (next 30 days)
+    - Today's celebrations (birthdays & anniversaries)
+    """
+    db = get_db()
+    today = datetime.now()
+    today_month = today.month
+    today_day = today.day
+
+    # Total members
+    total_members = db.members.count_documents({})
+
+    # Total RSVP submissions
+    total_rsvps = db.fellowship_rsvps.count_documents({})
+
+    # Upcoming events in next 30 days
+    from datetime import timedelta
+    next_30 = today + timedelta(days=30)
+    upcoming_events = db.calendar_events.count_documents({
+        "event_date": {"$gte": today, "$lte": next_30}
+    })
+
+    # Today's celebrations (birthdays & anniversaries by month/day)
+    members = list(db.members.find({}, {"name": 1, "dob": 1, "spouse": 1, "children": 1}))
+    todays_celebrations = []
+
+    for m in members:
+        if m.get("dob") and hasattr(m["dob"], "month"):
+            dt = m["dob"]
+            if dt.month == today_month and dt.day == today_day:
+                todays_celebrations.append({"type": "birthday", "name": m["name"]})
+
+        spouse = m.get("spouse")
+        if spouse:
+            if spouse.get("dob") and hasattr(spouse["dob"], "month"):
+                dt = spouse["dob"]
+                if dt.month == today_month and dt.day == today_day:
+                    todays_celebrations.append({"type": "birthday", "name": f"{spouse['name']} (Spouse)"})
+            if spouse.get("anniversary") and hasattr(spouse["anniversary"], "month"):
+                dt = spouse["anniversary"]
+                if dt.month == today_month and dt.day == today_day:
+                    todays_celebrations.append({"type": "anniversary", "name": m["name"]})
+
+        for child in m.get("children", []):
+            if child.get("dob") and hasattr(child["dob"], "month"):
+                dt = child["dob"]
+                if dt.month == today_month and dt.day == today_day:
+                    todays_celebrations.append({"type": "birthday", "name": f"{child['name']} (Child)"})
+
+    return {
+        "total_members": total_members,
+        "total_rsvps": total_rsvps,
+        "upcoming_events": upcoming_events,
+        "todays_celebrations": todays_celebrations
+    }
+
+# ============================================================
+# Prayer Requests Endpoints
+# ============================================================
+
+@router.post("/prayer-requests", status_code=status.HTTP_201_CREATED)
+def submit_prayer_request(payload: PrayerRequestSchema):
+    db = get_db()
+    req_doc = payload.dict()
+    req_doc["submitted_at"] = datetime.now()
+    req_doc["status"] = "active"
+    result = db.prayer_requests.insert_one(req_doc)
+    return {"status": "success", "message": "Prayer request received. Our pastoral team is praying for you.", "id": str(result.inserted_id)}
+
+@router.get("/admin/prayer-requests", dependencies=[Depends(verify_admin_token)])
+def get_admin_prayer_requests():
+    db = get_db()
+    requests = list(db.prayer_requests.find().sort("submitted_at", -1))
+    for r in requests:
+        r["_id"] = str(r["_id"])
+        if r.get("submitted_at"):
+            r["submitted_at"] = r["submitted_at"].isoformat() if isinstance(r["submitted_at"], (datetime, date)) else r["submitted_at"]
+    return requests

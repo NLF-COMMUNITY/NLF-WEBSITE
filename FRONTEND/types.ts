@@ -134,3 +134,14 @@ export interface CalendarEvent {
   guest_testimony?: string | null;
   communion?: boolean;
 }
+
+export interface PrayerRequest {
+  id?: string;
+  name: string;
+  contact?: string | null;
+  email?: string | null;
+  category: string;
+  request_text: string;
+  is_confidential: boolean;
+  submitted_at?: string;
+}

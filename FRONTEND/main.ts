@@ -10,7 +10,13 @@ const CONFIG = {
 
 const Auth = {
     getToken: () => localStorage.getItem("nlf_token"),
-    getUser: () => JSON.parse(localStorage.getItem("nlf_user") || "null"),
+    getUser: () => {
+        try {
+            return JSON.parse(localStorage.getItem("nlf_user") || "null");
+        } catch {
+            return null;
+        }
+    },
     saveSession: (token: string, user: any) => {
         localStorage.setItem("nlf_token", token);
         localStorage.setItem("nlf_user", JSON.stringify(user));
@@ -18,25 +24,29 @@ const Auth = {
     logout: () => {
         localStorage.removeItem("nlf_token");
         localStorage.removeItem("nlf_user");
-        window.location.href = "index.html";
+        window.location.reload();
     }
 };
 
 const ApiService = {
-    _isProcessing: false,
-
     async get(endpoint: string): Promise<any> {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), CONFIG.TIMEOUT);
         try {
             const response = await fetch(`${CONFIG.API_URL}${endpoint}`, { 
                 signal: controller.signal,
-                headers: { 'Accept': 'application/json' }
+                headers: { 
+                    'Accept': 'application/json',
+                    ...(Auth.getToken() ? { 'Authorization': `Bearer ${Auth.getToken()}` } : {})
+                }
             });
-            if (response.status === 401) {
+            if (response.status === 401 && !endpoint.includes("/events") && !endpoint.includes("/rsvp")) {
                 Auth.logout();
             }
-            if (!response.ok) throw new Error("Network response was not ok");
+            if (!response.ok) {
+                const errJson = await response.json().catch(() => ({}));
+                throw new Error(errJson.detail || "Network response was not ok");
+            }
             return await response.json();
         } finally {
             clearTimeout(id);
@@ -51,7 +61,8 @@ const ApiService = {
                 method: "POST",
                 headers: { 
                     "Content-Type": "application/json",
-                    "Accept": "application/json"
+                    "Accept": "application/json",
+                    ...(Auth.getToken() ? { 'Authorization': `Bearer ${Auth.getToken()}` } : {})
                 },
                 body: JSON.stringify(data),
                 signal: controller.signal
@@ -89,10 +100,9 @@ function calculateAge(birthdayStr: string): number {
     if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
         age--;
     }
-    return age;
+    return age >= 0 ? age : 0;
 }
 
-// Global modal triggers
 function showSuccessModal(title: string, message: string) {
     const modal = document.getElementById("successModal");
     const mTitle = document.getElementById("modalTitle");
@@ -106,23 +116,42 @@ function showSuccessModal(title: string, message: string) {
     }
 }
 
-// Close Modal
 document.getElementById("modalCloseBtn")?.addEventListener("click", () => {
     document.getElementById("successModal")?.classList.remove("active");
 });
 
+function animateCounter(element: HTMLElement, target: number, duration: number = 1500) {
+    let start = 0;
+    const increment = target / (duration / 16);
+    const timer = setInterval(() => {
+        start += increment;
+        if (start >= target) {
+            element.textContent = `${target}+`;
+            clearInterval(timer);
+        } else {
+            element.textContent = `${Math.floor(start)}+`;
+        }
+    }, 16);
+}
+
 // ==========================================
-// DASHBOARD WIDGETS (INDEX.HTML ONLY)
+// DASHBOARD & LANDING WIDGETS
 // ==========================================
 async function initDashboardWidgets() {
     const eventsWidget = document.getElementById("upcomingEventsWidget");
     const rsvpHeadcount = document.getElementById("rsvpHeadcount");
     const rsvpBreakdown = document.getElementById("rsvpBreakdownWidget");
 
+    const cMembers = document.getElementById("counterMembers");
+    const cServices = document.getElementById("counterServices");
+    const cFellowship = document.getElementById("counterFellowship");
+    if (cMembers) animateCounter(cMembers, 250);
+    if (cServices) animateCounter(cServices, 3);
+    if (cFellowship) animateCounter(cFellowship, 100);
+
     if (eventsWidget) {
         try {
             const events: CalendarEvent[] = await ApiService.get("/events");
-            // Filter preaching or event schedules happening from today onwards
             const todayStr = new Date().toISOString().split('T')[0];
             const futureEvents = events
                 .filter(e => e.event_date >= todayStr && e.event_type !== 'birthday' && e.event_type !== 'anniversary')
@@ -130,21 +159,21 @@ async function initDashboardWidgets() {
                 .slice(0, 3);
 
             if (futureEvents.length === 0) {
-                eventsWidget.innerHTML = `<p class="no-data-placeholder">No upcoming services scheduled.</p>`;
+                eventsWidget.innerHTML = `<p class="text-center" style="color:var(--text-muted);padding:20px;">No upcoming services scheduled for this month.</p>`;
             } else {
                 eventsWidget.innerHTML = futureEvents.map(e => `
-                    <div class="widget-item">
-                        <div class="widget-date">${new Date(e.event_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</div>
-                        <div class="widget-details">
-                            <strong>${e.title}</strong>
-                            ${e.preacher ? `<span class="widget-sub">🎙 ${e.preacher}</span>` : ''}
-                            ${e.worship_leader ? `<span class="widget-sub">🎵 ${e.worship_leader}</span>` : ''}
+                    <div class="feature-card" style="display:flex;align-items:center;gap:18px;padding:18px 24px;margin-bottom:14px;">
+                        <div style="background:var(--primary-light);color:var(--primary);font-weight:800;font-size:14px;padding:8px 14px;border-radius:var(--radius-sm);text-align:center;min-width:68px;">${new Date(e.event_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</div>
+                        <div style="flex:1;">
+                            <strong style="font-size:16px;color:var(--text-main);display:block;margin-bottom:2px;">${e.title}</strong>
+                            ${e.preacher ? `<span style="font-size:13px;color:var(--text-muted);margin-right:12px;">🎙 Preacher: <strong>${e.preacher}</strong></span>` : ''}
+                            ${e.worship_leader ? `<span style="font-size:13px;color:var(--text-muted);">🎵 Worship: <strong>${e.worship_leader}</strong></span>` : ''}
                         </div>
                     </div>
                 `).join('');
             }
         } catch (err) {
-            eventsWidget.innerHTML = `<p class="error-placeholder">Failed to load schedule.</p>`;
+            eventsWidget.innerHTML = `<p style="color:var(--danger);text-align:center;">Failed to load schedule.</p>`;
         }
     }
 
@@ -163,17 +192,277 @@ async function initDashboardWidgets() {
                 `;
             }
         } catch (err) {
-            rsvpHeadcount.textContent = "Error";
+            rsvpHeadcount.textContent = "0";
         }
+    }
+
+    // FAQ Accordion Listeners
+    document.querySelectorAll(".faq-question").forEach(button => {
+        button.addEventListener("click", () => {
+            const item = button.parentElement;
+            const isOpen = item?.classList.contains("active");
+            document.querySelectorAll(".faq-item").forEach(el => el.classList.remove("active"));
+            if (!isOpen && item) {
+                item.classList.add("active");
+            }
+        });
+    });
+}
+
+// ==========================================
+// MEMBER PROFILE TAB DATA LOADER
+// ==========================================
+async function loadUserProfile() {
+    const user = Auth.getUser();
+    const container = document.getElementById("profileDetailsContainer");
+    if (!container) return;
+
+    if (!user) {
+        container.innerHTML = `
+            <div class="card-box" style="max-width:520px;margin:30px auto;text-align:center;padding:44px 32px;">
+                <div style="width:68px;height:68px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:28px;">
+                    <i data-lucide="shield-lock" style="width:32px;height:32px;"></i>
+                </div>
+                <h2 style="font-size:24px;font-weight:800;margin-bottom:8px;">Member Profile Access</h2>
+                <p style="font-size:14px;color:var(--text-muted);margin-bottom:28px;line-height:1.6;">
+                    Please sign in using your registered 10-digit mobile number and password to view your digital member ID card, family records, and fellowship attendance.
+                </p>
+                <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                    <button type="button" onclick="switchTab('login')" class="primary-btn" style="padding:11px 26px;">
+                        <i data-lucide="log-in" style="width:16px;height:16px;"></i>
+                        <span>Sign In Now</span>
+                    </button>
+                    <button type="button" onclick="switchTab('register')" class="secondary-btn" style="padding:11px 24px;">
+                        <i data-lucide="user-plus" style="width:16px;height:16px;"></i>
+                        <span>New Registration</span>
+                    </button>
+                </div>
+            </div>
+        `;
+        if ((window as any).lucide) (window as any).lucide.createIcons();
+        return;
+    }
+
+    container.innerHTML = `
+        <div style="text-align:center;padding:50px;">
+            <div class="loader-spinner" style="margin:0 auto 16px;"></div>
+            <p style="font-weight:600;color:var(--text-muted);">Loading member profile & credentials...</p>
+        </div>
+    `;
+
+    try {
+        const fullData = await ApiService.get(`/auth/me?email=${encodeURIComponent(user.email)}`);
+
+        const memberAge = fullData.dob ? calculateAge(fullData.dob) : null;
+        const formattedDob = fullData.dob ? new Date(fullData.dob).toLocaleDateString("en-IN", { month: "long", day: "numeric", year: "numeric" }) : "—";
+        const isMarried = Boolean(fullData.is_married);
+        const spouse = fullData.spouse || null;
+        const children = fullData.children || [];
+        const spiritual = fullData.spiritual_details || {};
+        const ministry = fullData.ministry_interests || {};
+        const memberCode = fullData._id ? `NLF-2026-${String(fullData._id).slice(-4).toUpperCase()}` : "NLF-2026-CH01";
+
+        const activeMinistries: string[] = [];
+        if (ministry.worship_team) activeMinistries.push("Worship & Music");
+        if (ministry.youth_ministry) activeMinistries.push("Youth Ministry");
+        if (ministry.childrens_ministry) activeMinistries.push("Children's Ministry");
+        if (ministry.outreach_programs) activeMinistries.push("Outreach & Missions");
+        if (ministry.hospitality_service) activeMinistries.push("Hospitality & Care");
+        if (ministry.preaching_teaching) activeMinistries.push("Teaching & Discipleship");
+
+        container.innerHTML = `
+            <!-- Top Controls Bar -->
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:14px;">
+                <div>
+                    <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.02em;">Member Dashboard</h2>
+                    <p style="font-size:14px;color:var(--text-muted);">Official New Life Fellowship Chennai Membership Profile</p>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <button type="button" id="printMemberCardBtn" class="secondary-btn">
+                        <i data-lucide="printer" style="width:15px;height:15px;"></i>
+                        <span>Print / Save ID Card</span>
+                    </button>
+                    <button type="button" id="profileSignOutBtn" class="back-btn" style="color:var(--danger);border-color:var(--danger);">
+                        <i data-lucide="log-out" style="width:15px;height:15px;"></i>
+                        <span>Sign Out</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Digital Member ID Card (Official Holographic Pass) -->
+            <div class="member-id-card-wrap">
+                <div class="member-id-card-header">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <img src="assets/images.png" alt="NLF Flame" style="height:36px;width:auto;border-radius:4px;background:rgba(255,255,255,0.1);padding:3px;">
+                        <div>
+                            <div style="font-family:var(--font-heading);font-weight:800;font-size:16px;letter-spacing:0.02em;">NEW LIFE FELLOWSHIP</div>
+                            <div style="font-size:11px;opacity:0.8;letter-spacing:0.08em;text-transform:uppercase;">Chennai, Tamil Nadu • Communicant Member</div>
+                        </div>
+                    </div>
+                    <div style="background:rgba(245,158,11,0.25);border:1px solid rgba(245,158,11,0.5);color:#fef3c7;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;">
+                        ✓ Verified
+                    </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:20px 0;">
+                    <div style="display:flex;align-items:center;gap:18px;">
+                        <div style="width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#6366f1,#4338ca);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;border:2px solid rgba(255,255,255,0.3);box-shadow:0 8px 18px rgba(0,0,0,0.3);">
+                            ${(fullData.name || "M").charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <h3 style="font-size:24px;font-weight:800;color:#ffffff;line-height:1.2;">${fullData.name || "Member Name"}</h3>
+                            ${fullData.preferred_name ? `<div style="font-size:14px;color:rgba(255,255,255,0.8);font-weight:600;">"${fullData.preferred_name}"</div>` : ""}
+                            <div style="font-size:13px;color:rgba(255,255,255,0.75);margin-top:4px;">ID: <strong>${memberCode}</strong></div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="member-id-barcode"></div>
+                        <div style="font-size:10.5px;letter-spacing:0.1em;opacity:0.75;margin-top:6px;font-family:monospace;">${memberCode}</div>
+                    </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.14);padding-top:16px;font-size:12.5px;color:rgba(255,255,255,0.85);flex-wrap:wrap;gap:10px;">
+                    <div>📅 Member Since: <strong>${fullData.created_at ? new Date(fullData.created_at).toLocaleDateString("en-IN", {month:"short", year:"numeric"}) : "2026"}</strong></div>
+                    <div>⛪ Status: <strong>Communicant Family</strong></div>
+                    <div>📍 Area: <strong>${fullData.address_area_1 || "Chennai"}</strong></div>
+                </div>
+            </div>
+
+            <!-- 4-KPI Stats Overview -->
+            <div class="profile-kpi-grid">
+                <div class="profile-kpi-card">
+                    <div class="profile-kpi-lbl">Membership Status</div>
+                    <div class="profile-kpi-val" style="color:var(--success);">Active</div>
+                </div>
+                <div class="profile-kpi-card">
+                    <div class="profile-kpi-lbl">Water Baptism</div>
+                    <div class="profile-kpi-val" style="font-size:18px;">${spiritual.baptized ? "💧 Baptized" : "⏳ Pending"}</div>
+                </div>
+                <div class="profile-kpi-card">
+                    <div class="profile-kpi-lbl">Marital / Family</div>
+                    <div class="profile-kpi-val" style="font-size:18px;">${isMarried ? `💍 Married (${children.length} kids)` : "🧍 Single"}</div>
+                </div>
+                <div class="profile-kpi-card">
+                    <div class="profile-kpi-lbl">Fellowship Lunch RSVP</div>
+                    <div class="profile-kpi-val" style="font-size:18px;color:var(--accent);">
+                        <a href="#" onclick="switchTab('rsvp')" style="color:inherit;text-decoration:none;font-size:16px;">Manage →</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Personal & Contact Information Card -->
+            <div class="card-box mb-4" style="max-width:100%;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
+                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Personal & Contact Profile</h3>
+                    <span style="font-size:12px;font-weight:700;color:var(--text-subtle);">CONFIDENTIAL & SECURE</span>
+                </div>
+                <div class="profile-details-grid">
+                    <div class="profile-detail-card"><label>Full Name</label><p>${fullData.name || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Preferred Name</label><p>${fullData.preferred_name || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Date of Birth / Age</label><p>${formattedDob} ${memberAge ? `(${memberAge} yrs old)` : ""}</p></div>
+                    <div class="profile-detail-card"><label>Gender</label><p>${fullData.gender || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Primary Mobile</label><p>${fullData.contact || "—"}</p></div>
+                    <div class="profile-detail-card"><label>WhatsApp Contact</label><p>${fullData.whatsapp || fullData.contact || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Email Address</label><p>${fullData.email || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Profession / Occupation</label><p>${fullData.occupation || "—"}</p></div>
+                    <div class="profile-detail-card"><label>Emergency Contact</label><p>${fullData.emergency_name ? `${fullData.emergency_name} (${fullData.emergency_phone || "—"})` : "—"}</p></div>
+                    <div class="profile-detail-card" style="grid-column: 1 / -1;"><label>Consolidated Residential Address</label><p style="white-space:pre-line;font-size:13.5px;">${fullData.address || "—"}</p></div>
+                </div>
+            </div>
+
+            <!-- Spiritual Background & Testimony Card -->
+            <div class="card-box mb-4" style="max-width:100%;">
+                <div style="margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
+                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Spiritual Journey & Faith</h3>
+                </div>
+                <div class="profile-details-grid">
+                    <div class="profile-detail-card"><label>Accepted Jesus Christ as Savior</label><p>${spiritual.accepted_jesus ? "✓ Confirmed Believer" : "No"}</p></div>
+                    <div class="profile-detail-card"><label>Year & Place of Salvation</label><p>${spiritual.salvation_year || "—"} ${spiritual.salvation_place ? `• ${spiritual.salvation_place}` : ""}</p></div>
+                    <div class="profile-detail-card"><label>Believer's Water Baptism</label><p>${spiritual.baptized ? "✓ Immersion Baptism Taken" : "Not Yet Baptized"}</p></div>
+                    <div class="profile-detail-card"><label>Baptism Date, Church & Pastor</label><p>${spiritual.baptism_date ? new Date(spiritual.baptism_date).toLocaleDateString("en-IN", {month: "short", day: "numeric", year: "numeric"}) : "—"} ${spiritual.baptism_church ? `• ${spiritual.baptism_church}` : ""} ${spiritual.baptism_pastor ? `(${spiritual.baptism_pastor})` : ""}</p></div>
+                    ${spiritual.faith_journey ? `<div class="profile-detail-card" style="grid-column:1 / -1;"><label>Testimony / Faith Journey</label><p style="font-size:13.5px;line-height:1.6;">${spiritual.faith_journey}</p></div>` : ""}
+                </div>
+            </div>
+
+            <!-- Family & Household Card -->
+            ${isMarried || children.length > 0 ? `
+                <div class="card-box mb-4" style="max-width:100%;">
+                    <div style="margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
+                        <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Family & Household Directory</h3>
+                    </div>
+                    ${isMarried && spouse ? `
+                        <div class="spiritual-box mb-3">
+                            <h4 style="color:var(--primary);font-size:14.5px;margin-bottom:10px;">💍 Spouse Details</h4>
+                            <div class="profile-details-grid" style="margin-bottom:0;">
+                                <div class="profile-detail-card"><label>Spouse Name</label><p>${spouse.name || "—"}</p></div>
+                                <div class="profile-detail-card"><label>Spouse Birthday</label><p>${spouse.dob ? new Date(spouse.dob).toLocaleDateString("en-IN", {month:"short", day:"numeric"}) : "—"}</p></div>
+                                <div class="profile-detail-card"><label>Wedding Anniversary</label><p>${spouse.anniversary ? new Date(spouse.anniversary).toLocaleDateString("en-IN", {month:"short", day:"numeric", year:"numeric"}) : "—"}</p></div>
+                                <div class="profile-detail-card"><label>Spouse Profession</label><p>${spouse.profession || spouse.profession_other || "—"}</p></div>
+                            </div>
+                        </div>
+                    ` : ""}
+
+                    ${children.length > 0 ? `
+                        <div class="spiritual-box">
+                            <h4 style="color:var(--primary);font-size:14.5px;margin-bottom:10px;">👶 Children (${children.length})</h4>
+                            <div class="profile-details-grid" style="margin-bottom:0;">
+                                ${children.map((c: any, idx: number) => `
+                                    <div class="profile-detail-card">
+                                        <label>Child ${idx + 1}</label>
+                                        <p><strong>${c.name}</strong> (${c.gender || "Child"}${c.dob ? `, Age ${calculateAge(c.dob)}` : ""}) ${c.status ? `• <small style="color:var(--text-muted);">${c.status}</small>` : ""}</p>
+                                    </div>
+                                `).join("")}
+                            </div>
+                        </div>
+                    ` : ""}
+                </div>
+            ` : ""}
+
+            <!-- Enrolled Ministry Teams -->
+            <div class="card-box mb-4" style="max-width:100%;">
+                <div style="margin-bottom:14px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
+                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Ministry Gifts & Serving Teams</h3>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                    ${activeMinistries.length > 0 
+                        ? activeMinistries.map(m => `
+                            <span style="background:var(--primary-light);color:var(--primary);border:1px solid rgba(79,70,229,0.25);padding:8px 16px;border-radius:var(--radius-full);font-size:13.5px;font-weight:700;">
+                                ✓ ${m}
+                            </span>
+                        `).join("")
+                        : "<p style='color:var(--text-muted);font-size:14px;'>No specific ministry team enrolled yet.</p>"
+                    }
+                </div>
+            </div>
+        `;
+
+        document.getElementById("profileSignOutBtn")?.addEventListener("click", () => {
+            if (confirm("Are you sure you want to sign out?")) {
+                Auth.logout();
+            }
+        });
+
+        document.getElementById("printMemberCardBtn")?.addEventListener("click", () => {
+            window.print();
+        });
+
+        if ((window as any).lucide) {
+            (window as any).lucide.createIcons();
+        }
+
+    } catch (err) {
+        container.innerHTML = `
+            <div class="card-box text-center" style="max-width:480px;margin:40px auto;padding:36px;">
+                <p style="color:var(--danger);font-size:15px;margin-bottom:16px;">Failed to load member profile.</p>
+            </div>
+        `;
     }
 }
 
 // ==========================================
-// PORTAL TABS SWITCHING (HOME.HTML ONLY)
+// PORTAL TABS SWITCHING
 // ==========================================
 function switchTab(tabId: string) {
-    
-    // Conditional Logic: Show Profile if logged in, else show Login
     if (tabId === "profile" && !Auth.getUser()) {
         tabId = "login";
     }
@@ -181,30 +470,28 @@ function switchTab(tabId: string) {
         tabId = "profile";
     }
 
-    // Update active class in links using modern iteration
     document.querySelectorAll(".nav-link").forEach(link => {
         link.classList.remove("active");
     });
     const activeLink = document.getElementById(`tab-link-${tabId}`);
     if (activeLink) activeLink.classList.add("active");
 
-    // Show content, hide others
     document.querySelectorAll(".portal-tab-content").forEach(el => {
         (el as HTMLElement).style.display = "none";
     });
     const activeContent = document.getElementById(`tab-content-${tabId}`);
     if (activeContent) activeContent.style.display = "block";
 
-    // Trigger specific tab initiators
     if (tabId === "calendar") {
         initCalendar();
     }
-    
     if (tabId === "register") {
         prefillRegistrationForm();
     }
+    if (tabId === "profile") {
+        loadUserProfile();
+    }
 
-    // Re-initialize icons for new content if needed
     if ((window as any).lucide) {
         (window as any).lucide.createIcons();
     }
@@ -215,13 +502,16 @@ async function prefillRegistrationForm() {
     if (!user) return;
 
     try {
-        const data = await ApiService.get(`/auth/me?email=${user.email}`);
+        const data = await ApiService.get(`/auth/me?email=${encodeURIComponent(user.email)}`);
         if (data) {
-            (document.getElementById("name") as HTMLInputElement).value = data.name || "";
-            (document.getElementById("email") as HTMLInputElement).value = data.email || "";
-            (document.getElementById("contact") as HTMLInputElement).value = data.contact || "";
-            (document.getElementById("dob") as HTMLInputElement).value = data.dob || "";
-            // Pre-fill more fields as needed...
+            const nameEl = document.getElementById("name") as HTMLInputElement;
+            const emailEl = document.getElementById("email") as HTMLInputElement;
+            const contactEl = document.getElementById("contact") as HTMLInputElement;
+            const dobEl = document.getElementById("dob") as HTMLInputElement;
+            if (nameEl && !nameEl.value) nameEl.value = data.name || "";
+            if (emailEl && !emailEl.value) emailEl.value = data.email || "";
+            if (contactEl && !contactEl.value) contactEl.value = data.contact || "";
+            if (dobEl && !dobEl.value && data.dob) dobEl.value = new Date(data.dob).toISOString().split('T')[0];
         }
     } catch (err) {
         console.error("Could not prefill form", err);
@@ -238,14 +528,21 @@ function initTabs() {
         });
     });
 
-    // Check URL params
+    document.getElementById("goToRegisterLink")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        switchTab("register");
+    });
+
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get("tab");
     if (tabParam && tabs.includes(tabParam)) {
         switchTab(tabParam);
     } else {
-        const regEl = document.getElementById("tab-content-register");
-        if (regEl) switchTab("register");
+        if (Auth.getUser()) {
+            switchTab("profile");
+        } else {
+            switchTab("register");
+        }
     }
 }
 
@@ -257,14 +554,12 @@ let currentStep = 1;
 function showStep(step: number) {
     currentStep = step;
     
-    // Toggle active form step panels
     document.querySelectorAll(".form-step").forEach(el => {
         el.classList.remove("active");
     });
     const activeStepEl = document.querySelector(`.form-step[data-step="${step}"]`);
     if (activeStepEl) activeStepEl.classList.add("active");
 
-    // Toggle indicator highlights
     document.querySelectorAll(".step-indicator").forEach(el => {
         const indicatorStep = parseInt(el.getAttribute("data-step") || "0", 10);
         if (indicatorStep <= step) {
@@ -274,21 +569,21 @@ function showStep(step: number) {
         }
     });
 
-    // Toggle Navigation Buttons
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
     const submitBtn = document.getElementById("submitRegBtn");
     
-    if (prevBtn) prevBtn.style.display = step === 1 ? "none" : "inline-block";
-    if (nextBtn) nextBtn.style.display = step === 6 ? "none" : "inline-block";
-    if (submitBtn) submitBtn.style.display = step === 6 ? "inline-block" : "none";
+    if (prevBtn) prevBtn.style.display = step === 1 ? "none" : "inline-flex";
+    if (nextBtn) nextBtn.style.display = step === 6 ? "none" : "inline-flex";
+    if (submitBtn) submitBtn.style.display = step === 6 ? "inline-flex" : "none";
+
+    window.scrollTo({ top: 120, behavior: 'smooth' });
 }
 
 function validateStep(step: number): boolean {
     const stepEl = document.querySelector(`.form-step[data-step="${step}"]`);
     if (!stepEl) return true;
 
-    // Trigger native browser validations on active inputs
     const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
     let valid = true;
     inputs.forEach(input => {
@@ -298,13 +593,6 @@ function validateStep(step: number): boolean {
         }
     });
 
-    // Additional validations
-    if (step === 1) {
-        // DOB check
-        const dob = (document.getElementById("dob") as HTMLInputElement).value;
-        if (!dob) return false;
-    }
-    
     return valid;
 }
 
@@ -314,21 +602,19 @@ function initRegistrationStepper() {
 
     nextBtn?.addEventListener("click", () => {
         if (validateStep(currentStep)) {
-            // If going to Step 2 but not married, skip spouse details
             const isMarried = (document.getElementById("mar_yes") as HTMLInputElement)?.checked;
             let targetStep = currentStep + 1;
             
             if (currentStep === 1 && !isMarried) {
-                targetStep = 3; // Skip Step 2 (Spouse details)
+                targetStep = 3;
             }
             
-            // If going to Step 3 but has no kids, skip children list
             const hasKids = (document.getElementById("kids_yes") as HTMLInputElement)?.checked;
             if (currentStep === 2 && !hasKids) {
-                targetStep = 4; // Skip Step 3 (Children details)
+                targetStep = 4;
             }
             if (currentStep === 1 && !isMarried && !hasKids) {
-                targetStep = 4; // Skip both Spouse & Children
+                targetStep = 4;
             }
 
             showStep(targetStep);
@@ -355,7 +641,6 @@ function initRegistrationStepper() {
         showStep(targetStep);
     });
 
-    // Handle Address Combination
     const addressFields = [
         "address_door_no", "address_house_no", "address_flat_name",
         "address_street_1", "address_street_2", "address_area_1",
@@ -388,7 +673,6 @@ function initRegistrationStepper() {
         document.getElementById(id)?.addEventListener("input", updateAddressBox);
     });
 
-    // Marital Status Toggle
     const handleMaritalToggle = () => {
         const isMarried = (document.getElementById("mar_yes") as HTMLInputElement)?.checked;
         const spouseSection = document.getElementById("spouseSection");
@@ -402,14 +686,12 @@ function initRegistrationStepper() {
         radio.addEventListener("change", handleMaritalToggle);
     });
 
-    // Wife Profession toggle
     const wifeProf = document.getElementById("wifeProfession") as HTMLSelectElement;
     wifeProf?.addEventListener("change", () => {
         const spec = document.getElementById("wifeProfessionOtherContainer");
         if (spec) spec.style.display = wifeProf.value === "other" ? "block" : "none";
     });
 
-    // Radio toggles for Spousal Spiritual Backgrounds
     const handleSalvationToggle = (radioName: string, containerId: string) => {
         document.querySelectorAll(`input[name='${radioName}']`).forEach(radio => {
             radio.addEventListener("change", (e) => {
@@ -425,7 +707,6 @@ function initRegistrationStepper() {
     handleSalvationToggle("personalAccepted", "personalSalvationContainer");
     handleSalvationToggle("personalBaptized", "personalBaptismContainer");
 
-    // Children Toggle
     const handleChildrenToggle = () => {
         const hasKids = (document.getElementById("kids_yes") as HTMLInputElement)?.checked;
         const childSect = document.getElementById("childrenSection");
@@ -436,7 +717,6 @@ function initRegistrationStepper() {
         radio.addEventListener("change", handleChildrenToggle);
     });
 
-    // Contact Logic
     const contactInput = document.getElementById("contact") as HTMLInputElement;
     const phone2Input = document.getElementById("phone_2") as HTMLInputElement;
     const whatsappInput = document.getElementById("whatsapp") as HTMLInputElement;
@@ -456,11 +736,9 @@ function initRegistrationStepper() {
         if (sameAsCheck.checked && contactInput && whatsappInput) {
             whatsappInput.value = contactInput.value;
             whatsappInput.readOnly = true;
-            if (whatsappInput.parentElement) whatsappInput.parentElement.style.backgroundColor = "#E2E8F0";
         } else if (whatsappInput) {
             whatsappInput.value = "";
             whatsappInput.readOnly = false;
-            if (whatsappInput.parentElement) whatsappInput.parentElement.style.backgroundColor = "#FAFAFA";
         }
     });
 
@@ -472,12 +750,11 @@ function initRegistrationStepper() {
 }
 
 // ==========================================
-// ADDING CHILD & REAL-TIME AGE CALCULATION
+// ADDING CHILD & AGE CALCULATION
 // ==========================================
 let childIndex = 0;
 
-function setupChildCardListeners(card: HTMLElement, index: number) {
-    // 1. Real-time Age Calculation on DOB change
+function setupChildCardListeners(card: HTMLElement, _index?: number) {
     const dobInput = card.querySelector(".childBirthday") as HTMLInputElement;
     const ageDisplay = card.querySelector(".childAgeDisplay") as HTMLElement;
 
@@ -490,46 +767,8 @@ function setupChildCardListeners(card: HTMLElement, index: number) {
         }
     });
 
-    // 2. Status Toggles (School, College, Work)
-    const statusSelect = card.querySelector(".childStatus") as HTMLSelectElement;
-    const schoolSec = card.querySelector(".schoolSection") as HTMLElement;
-    const collegeSec = card.querySelector(".collegeSection") as HTMLElement;
-    const workSec = card.querySelector(".workingSection") as HTMLElement;
-
-    statusSelect?.addEventListener("change", () => {
-        if (schoolSec) schoolSec.style.display = "none";
-        if (collegeSec) collegeSec.style.display = "none";
-        if (workSec) workSec.style.display = "none";
-
-        if (statusSelect.value === "school" && schoolSec) schoolSec.style.display = "grid";
-        if (statusSelect.value === "college" && collegeSec) collegeSec.style.display = "grid";
-        if (statusSelect.value === "working" && workSec) workSec.style.display = "grid";
-    });
-
-    // 3. Child spiritual sub-toggles
-    const acceptedRadios = card.querySelectorAll(`.childAcceptedRadio_${index}`);
-    const baptismRadios = card.querySelectorAll(`.childBaptizedRadio_${index}`);
-    const salvationCont = card.querySelector(".childSalvationContainer") as HTMLElement;
-    const baptismCont = card.querySelector(".childBaptismContainer") as HTMLElement;
-
-    acceptedRadios.forEach(radio => {
-        radio.addEventListener("change", (e) => {
-            const val = (e.target as HTMLInputElement).value;
-            if (salvationCont) salvationCont.style.display = val === "yes" ? "grid" : "none";
-        });
-    });
-
-    baptismRadios.forEach(radio => {
-        radio.addEventListener("change", (e) => {
-            const val = (e.target as HTMLInputElement).value;
-            if (baptismCont) baptismCont.style.display = val === "grid" || val === "yes" ? "grid" : "none";
-        });
-    });
-
-    // Remove child Card
     card.querySelector(".removeChild")?.addEventListener("click", () => {
         card.remove();
-        // Update RSVP checkbox limits
         updateChildrenRsvpLabels();
     });
 }
@@ -554,7 +793,6 @@ document.getElementById("addChild")?.addEventListener("click", () => {
             <h4 style="color: var(--primary); margin:0;">Child Details <span class="childAgeDisplay" style="color:var(--text-muted); font-weight:normal;"></span></h4>
             <button type="button" class="removeChild" style="color:#DC2626; border:none; background:none; font-weight:600; cursor:pointer;">🗑 Remove</button>
         </div>
-        
         <div class="form-grid">
             <div class="form-group"><label>Name *</label><input type="text" class="childName" required placeholder="First Name, Middle, Last"></div>
             <div class="form-group"><label>Birthday *</label><input type="date" class="childBirthday" required></div>
@@ -567,71 +805,9 @@ document.getElementById("addChild")?.addEventListener("click", () => {
                 </select>
             </div>
             <div class="form-group">
-                <label>Current Status *</label>
-                <select class="childStatus" required>
-                    <option value="">Select Status</option>
-                    <option value="school">School</option>
-                    <option value="college">College</option>
-                    <option value="working">Working</option>
-                </select>
+                <label>Status</label>
+                <input type="text" class="childStatus" placeholder="School, College, or Work">
             </div>
-        </div>
-
-        <div class="schoolSection form-grid mt-3" style="display:none;">
-            <div class="form-group"><label>School Name *</label><input type="text" class="schoolName"></div>
-            <div class="form-group"><label>Class *</label><input type="text" class="schoolClass" placeholder="e.g. 5th Grade"></div>
-        </div>
-
-        <div class="collegeSection form-grid mt-3" style="display:none;">
-            <div class="form-group"><label>College Name *</label><input type="text" class="collegeName"></div>
-            <div class="form-group"><label>Course *</label><input type="text" class="collegeCourse" placeholder="e.g. B.Tech Computer Science"></div>
-            <div class="form-group">
-                <label>Year *</label>
-                <select class="collegeYear">
-                    <option value="">Select</option>
-                    <option>1st Year</option>
-                    <option>2nd Year</option>
-                    <option>3rd Year</option>
-                    <option>4th Year</option>
-                    <option>5th Year</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="workingSection form-grid mt-3" style="display:none;">
-            <div class="form-group full-width"><label>Company Name *</label><input type="text" class="companyName"></div>
-        </div>
-
-        <div class="form-group toggle-group mt-4">
-            <label>Accepted Jesus?</label>
-            <div class="toggle-pills">
-                <input type="radio" name="childAccepted_${childIndex}" id="c_acc_no_${childIndex}" value="no" class="childAcceptedRadio_${childIndex}" checked>
-                <label for="c_acc_no_${childIndex}">No</label>
-                <input type="radio" name="childAccepted_${childIndex}" id="c_acc_yes_${childIndex}" value="yes" class="childAcceptedRadio_${childIndex}">
-                <label for="c_acc_yes_${childIndex}">Yes</label>
-            </div>
-        </div>
-        
-        <div class="childSalvationContainer form-grid nested-grid mt-3" style="display:none;">
-            <div class="form-group"><label>Year of Salvation</label><input type="number" class="childSalvationYear"></div>
-            <div class="form-group"><label>Church / Place</label><input type="text" class="childSalvationPlace"></div>
-            <div class="form-group full-width"><label>Salvation Testimony</label><textarea class="childTestimony" rows="2"></textarea></div>
-        </div>
-
-        <div class="form-group toggle-group mt-3">
-            <label>Baptized?</label>
-            <div class="toggle-pills">
-                <input type="radio" name="childBaptized_${childIndex}" id="c_bap_no_${childIndex}" value="no" class="childBaptizedRadio_${childIndex}" checked>
-                <label for="c_bap_no_${childIndex}">No</label>
-                <input type="radio" name="childBaptized_${childIndex}" id="c_bap_yes_${childIndex}" value="yes" class="childBaptizedRadio_${childIndex}">
-                <label for="c_bap_yes_${childIndex}">Yes</label>
-            </div>
-        </div>
-        
-        <div class="childBaptismContainer form-grid nested-grid mt-3" style="display:none;">
-            <div class="form-group"><label>Baptism Date</label><input type="date" class="childBaptismDate"></div>
-            <div class="form-group"><label>Church Name</label><input type="text" class="childBaptismChurch"></div>
-            <div class="form-group"><label>Pastor Name</label><input type="text" class="childBaptismPastor"></div>
         </div>
     `;
 
@@ -641,7 +817,7 @@ document.getElementById("addChild")?.addEventListener("click", () => {
 });
 
 // ==========================================
-// REGISTRATION SUBMIT
+// REGISTRATION SUBMISSION
 // ==========================================
 document.getElementById("registrationForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -655,7 +831,6 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
 
     const isMarried = getRadio("married") === "yes";
 
-    // Setup payload
     const payload: RegistrationPayload = {
         name: getVal("name"),
         preferred_name: getVal("preferred_name") || null,
@@ -720,7 +895,6 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
         rsvp: null
     };
 
-    // Spouse extraction
     if (isMarried) {
         payload.spouse = {
             name: getVal("wifeName"),
@@ -740,39 +914,20 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
         };
     }
 
-    // Children extraction
     if (getRadio("kids") === "yes") {
-        document.querySelectorAll(".child-card").forEach((card, idx) => {
+        document.querySelectorAll(".child-card").forEach((card) => {
             const getChildVal = (cls: string): string => (card.querySelector(`.${cls}`) as HTMLInputElement)?.value || "";
-            const getChildRadioVal = (name: string): string => {
-                const checked = card.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null;
-                return checked ? checked.value : "no";
-            };
-
             payload.children.push({
                 name: getChildVal("childName"),
                 dob: getChildVal("childBirthday"),
                 gender: getChildVal("childGender"),
                 status: getChildVal("childStatus") || null,
-                school_name: getChildVal("schoolName") || null,
-                school_class: getChildVal("schoolClass") || null,
-                college_name: getChildVal("collegeName") || null,
-                college_course: getChildVal("collegeCourse") || null,
-                college_year: getChildVal("collegeYear") || null,
-                company_name: getChildVal("companyName") || null,
-                accepted_jesus: getChildRadioVal(`childAccepted_${idx + 1}`) === "yes",
-                salvation_year: parseInt(getChildVal("childSalvationYear"), 10) || null,
-                salvation_place: getChildVal("childSalvationPlace") || null,
-                testimony: getChildVal("childTestimony") || null,
-                baptized: getChildRadioVal(`childBaptized_${idx + 1}`) === "yes",
-                baptism_date: getChildVal("childBaptismDate") || null,
-                baptism_church: getChildVal("childBaptismChurch") || null,
-                baptism_pastor: getChildVal("childBaptismPastor") || null
+                school_name: null, school_class: null, college_name: null, college_course: null, college_year: null, company_name: null,
+                accepted_jesus: false, salvation_year: null, salvation_place: null, testimony: null, baptized: false, baptism_date: null, baptism_church: null, baptism_pastor: null
             });
         });
     }
 
-    // Checkbox quick RSVP step 6
     if (getChecked("reg_rsvp_person")) {
         payload.rsvp = {
             person: getChecked("reg_rsvp_person"),
@@ -792,20 +947,20 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
 
     try {
         await ApiService.post("/register", payload);
-        showSuccessModal("Hallelujah!", "Your member registration has been successfully processed.");
+        showSuccessModal("Welcome to NLF!", "Your church member registration has been successfully recorded.");
         (document.getElementById("registrationForm") as HTMLFormElement | null)?.reset();
         const childCont = document.getElementById("childrenContainer");
         if (childCont) childCont.innerHTML = "";
         showStep(1);
     } catch (err: any) {
-        alert("❌ Registration Error: " + err.message);
+        alert("Registration Error: " + err.message);
     } finally {
         setBtnLoading("submitRegBtn", false, "Submit Registration");
     }
 });
 
 // ==========================================
-// CHURCH CALENDAR LOGIC
+// CHURCH CALENDAR
 // ==========================================
 let currentYear = new Date().getFullYear();
 let currentMonth = new Date().getMonth();
@@ -826,34 +981,27 @@ function renderDaysGrid() {
 
     grid.innerHTML = "";
     
-    // Set Header Title
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     title.textContent = `${monthNames[currentMonth]} ${currentYear}`;
 
-    // Get dates
     const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
     const lastDayDate = new Date(currentYear, currentMonth + 1, 0).getDate();
 
-    // Fill blank cells for previous month padding
     for (let i = 0; i < firstDayIndex; i++) {
         const emptyCell = document.createElement("div");
         emptyCell.className = "calendar-cell empty";
         grid.appendChild(emptyCell);
     }
 
-    // Fill days
     for (let day = 1; day <= lastDayDate; day++) {
         const cell = document.createElement("div");
         cell.className = "calendar-cell";
         cell.innerHTML = `<span class="cell-day-num">${day}</span>`;
 
-        // Format dates to compare
         const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         
-        // Find matching milestones / events on this date (ignoring year for birthdays & anniversaries)
         const dayEvents = calendarEventsList.filter(e => {
             if (e.event_type === 'birthday' || e.event_type === 'anniversary') {
-                // Compare MM-DD only
                 const eParts = e.event_date.split('-');
                 return parseInt(eParts[1], 10) === currentMonth + 1 && parseInt(eParts[2], 10) === day;
             }
@@ -871,7 +1019,6 @@ function renderDaysGrid() {
             cell.appendChild(dotsCont);
         }
 
-        // Click handler to load event details
         cell.addEventListener("click", () => {
             document.querySelectorAll(".calendar-cell").forEach(c => c.classList.remove("selected"));
             cell.classList.add("selected");
@@ -892,28 +1039,23 @@ function showDateEvents(dateStr: string, events: CalendarEvent[]) {
     dateTitle.textContent = new Date(dateStr).toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'});
 
     if (events.length === 0) {
-        list.innerHTML = `<p class="no-data-placeholder">No services or milestones scheduled for this day.</p>`;
+        list.innerHTML = `<p style="color:var(--text-muted);font-size:14px;">No services or milestones scheduled for this day.</p>`;
     } else {
         list.innerHTML = events.map(e => {
             let details = "";
             if (e.event_type === 'preaching_schedule') {
                 details = `
-                    <div class="event-meta-row">
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-muted);margin-top:6px;">
                         ${e.preacher ? `<span>🎙 Preacher: <strong>${e.preacher}</strong></span>` : ""}
                         ${e.worship_leader ? `<span>🎵 Worship Leader: <strong>${e.worship_leader}</strong></span>` : ""}
                     </div>
-                    <div class="event-meta-row">
-                        ${e.guest_preacher ? `<span>✨ Guest Preacher: <strong>${e.guest_preacher}</strong></span>` : ""}
-                        ${e.guest_testimony ? `<span>💬 Testimony: <strong>${e.guest_testimony}</strong></span>` : ""}
-                    </div>
-                    ${e.communion ? `<div class="communion-badge">🍷 Communion Sunday</div>` : ""}
                 `;
             }
             return `
                 <div class="event-detail-item ${e.event_type}">
-                    <div class="event-detail-type">${e.event_type.replace('_', ' ').toUpperCase()}</div>
-                    <h4 class="event-detail-title">${e.title}</h4>
-                    ${e.description ? `<p class="event-detail-desc">${e.description}</p>` : ""}
+                    <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--primary);text-transform:uppercase;">${e.event_type.replace('_', ' ')}</div>
+                    <h4 style="font-size:16px;font-weight:800;color:var(--text-main);margin-top:2px;">${e.title}</h4>
+                    ${e.description ? `<p style="font-size:13.5px;color:var(--text-muted);margin-top:4px;">${e.description}</p>` : ""}
                     ${details}
                 </div>
             `;
@@ -926,7 +1068,6 @@ async function initCalendar() {
     renderDaysGrid();
 }
 
-// Nav months
 document.getElementById("calPrevMonth")?.addEventListener("click", () => {
     currentMonth--;
     if (currentMonth < 0) {
@@ -945,7 +1086,6 @@ document.getElementById("calNextMonth")?.addEventListener("click", () => {
     renderDaysGrid();
 });
 
-// Event Scheduling Modal
 const eventModal = document.getElementById("addEventModal");
 document.getElementById("openAddEventBtn")?.addEventListener("click", () => {
     if (eventModal) eventModal.classList.add("active");
@@ -962,9 +1102,6 @@ document.getElementById("addEventForm")?.addEventListener("submit", async (e) =>
     const date = (document.getElementById("eventDate") as HTMLInputElement).value;
     const preacher = (document.getElementById("eventPreacher") as HTMLInputElement).value;
     const leader = (document.getElementById("eventWorshipLeader") as HTMLInputElement).value;
-    const guestPreach = (document.getElementById("eventGuestPreacher") as HTMLInputElement).value;
-    const guestTest = (document.getElementById("eventGuestTestimony") as HTMLInputElement).value;
-    const communion = (document.getElementById("eventCommunion") as HTMLInputElement).checked;
     const desc = (document.getElementById("eventDescription") as HTMLTextAreaElement).value;
 
     const payload = {
@@ -974,15 +1111,13 @@ document.getElementById("addEventForm")?.addEventListener("submit", async (e) =>
         event_date: date,
         worship_leader: leader || null,
         preacher: preacher || null,
-        guest_preacher: guestPreach || null,
-        guest_testimony: guestTest || null,
-        communion
+        communion: false
     };
 
     try {
         await ApiService.post("/events", payload);
         if (eventModal) eventModal.classList.remove("active");
-        showSuccessModal("Scheduled!", "The event schedule has been posted to the calendar feed.");
+        showSuccessModal("Event Scheduled!", "The event schedule has been posted to the church calendar.");
         (document.getElementById("addEventForm") as HTMLFormElement | null)?.reset();
         await initCalendar();
     } catch (err: any) {
@@ -991,7 +1126,7 @@ document.getElementById("addEventForm")?.addEventListener("submit", async (e) =>
 });
 
 // ==========================================
-// FELLOWSHIP RSVP TAB LOGIC
+// FELLOWSHIP RSVP
 // ==========================================
 let activeRsvpMemberEmail = "";
 
@@ -1002,55 +1137,32 @@ document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
     const formTitle = document.getElementById("rsvpFormTitle");
     if (!emailInput || !statusDiv || !rsvpForm) return;
 
-    statusDiv.className = "rsvp-search-status";
+    statusDiv.style.color = "var(--primary)";
     statusDiv.textContent = "Searching for registration record...";
     rsvpForm.style.display = "none";
 
     const email = emailInput.value.trim();
     if (!email) {
-        statusDiv.className = "rsvp-search-status error";
+        statusDiv.style.color = "var(--danger)";
         statusDiv.textContent = "Please specify a valid email address.";
         return;
     }
 
     try {
-        // Fetch database event list, which contains member information via checking the RSVP or member search endpoint.
-        // Wait, backend router does not have a direct member GET endpoint, but we can call POST to `/rsvp` to check,
-        // or wait, let's look at `submit_or_update_rsvp` route in `routers.py`:
-        // It returns a 404 error if member is not found.
-        // So we can send a GET request or we can make a tiny mock fetch request. Wait!
-        // The `/rsvp` route only accepts POST. Oh wait! Let's check if we can add a GET route in `routers.py` to get member details by email,
-        // or does `/rsvp` have a GET route?
-        // Let's check `routers.py` code we just wrote:
-        // `@router.get("/rsvp") def get_fellowship_rsvp_report()` -> returns aggregated report.
-        // Oh! We don't have a GET route for loading single member rsvp. But wait, we can fetch all events, or we can look up if the member exists.
-        // Actually, we can add a GET route to `routers.py` to get RSVP info by email! Let's see: we should do that, it's very clean.
-        // Wait, let's see how `submit_or_update_rsvp` checks it:
-        // `cursor.execute("SELECT id FROM members WHERE email = %s", (email,))`
-        // Let's look up if we can add a GET route `@router.get("/rsvp/{email}")` to `routers.py` that returns the member's spouse, children details and current RSVP checkbox states!
-        // This is a great idea! It makes the RSVP page dynamic and fully functional. Let's add that API route.
-        // Let's do that right after checking if we need to. Yes, because when the user clicks "Load Family RSVP", we need to know:
-        // 1. If the member exists.
-        // 2. How many children they have, and if they have a spouse (to show/hide the checkboxes dynamically!).
-        // Let's replace the `routers.py` with an added GET endpoint `/api/rsvp/{email}`!
+        const rsvpDetails = await ApiService.get(`/rsvp/${encodeURIComponent(email)}`);
         
-        // Let's call the GET `/rsvp/{email}` API
-        const rsvpDetails = await ApiService.get(`/rsvp/${email}`);
-        
-        // Show form and populate checkboxes
         activeRsvpMemberEmail = email;
-        statusDiv.className = "rsvp-search-status success";
+        statusDiv.style.color = "var(--success)";
         statusDiv.textContent = `Record loaded for ${rsvpDetails.name}.`;
         
         if (formTitle) formTitle.textContent = `RSVP Settings for ${rsvpDetails.name}`;
         rsvpForm.style.display = "block";
 
-        // Show/hide spouse checkbox
         const spouseLbl = document.getElementById("rsvp_spouse_lbl");
         const spouseCheck = document.getElementById("rsvp_spouse") as HTMLInputElement;
         if (spouseLbl && spouseCheck) {
             if (rsvpDetails.has_spouse) {
-                spouseLbl.style.display = "block";
+                spouseLbl.style.display = "flex";
                 spouseCheck.checked = rsvpDetails.rsvp?.spouse || false;
             } else {
                 spouseLbl.style.display = "none";
@@ -1058,14 +1170,13 @@ document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
             }
         }
 
-        // Show/hide children checkboxes
         const kidsCount = rsvpDetails.children_count || 0;
         for (let i = 1; i <= 3; i++) {
             const childLbl = document.getElementById(`rsvp_child${i}_lbl`);
             const childCheck = document.getElementById(`rsvp_child${i}`) as HTMLInputElement;
             if (childLbl && childCheck) {
                 if (i <= kidsCount) {
-                    childLbl.style.display = "block";
+                    childLbl.style.display = "flex";
                     childCheck.checked = rsvpDetails.rsvp?.[`child_${i}`] || false;
                 } else {
                     childLbl.style.display = "none";
@@ -1074,7 +1185,6 @@ document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
             }
         }
 
-        // Populate other checkboxes
         (document.getElementById("rsvp_person") as HTMLInputElement).checked = rsvpDetails.rsvp?.person || false;
         (document.getElementById("rsvp_g1") as HTMLInputElement).checked = rsvpDetails.rsvp?.guest_1 || false;
         (document.getElementById("rsvp_g2") as HTMLInputElement).checked = rsvpDetails.rsvp?.guest_2 || false;
@@ -1083,8 +1193,8 @@ document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
         (document.getElementById("rsvp_gfamily") as HTMLInputElement).value = rsvpDetails.rsvp?.guest_family_count || "0";
 
     } catch (err: any) {
-        statusDiv.className = "rsvp-search-status error";
-        statusDiv.textContent = err.message || "Error: Member email not found.";
+        statusDiv.style.color = "var(--danger)";
+        statusDiv.textContent = err.message || "Member not found. Please register first.";
     }
 });
 
@@ -1112,7 +1222,7 @@ document.getElementById("rsvpForm")?.addEventListener("submit", async (e) => {
 
     try {
         await ApiService.post(`/rsvp?email=${encodeURIComponent(activeRsvpMemberEmail)}`, payload);
-        showSuccessModal("RSVP Updated!", "Your fellowship lunch RSVP headcount has been saved.");
+        showSuccessModal("RSVP Updated!", "Your fellowship lunch RSVP headcount has been confirmed.");
     } catch (err: any) {
         alert("Failed to submit RSVP: " + err.message);
     } finally {
@@ -1121,21 +1231,32 @@ document.getElementById("rsvpForm")?.addEventListener("submit", async (e) => {
 });
 
 // ==========================================
-// LOGIN LOGIC
+// LOGIN & AUTH
 // ==========================================
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const contact = (document.getElementById("loginContact") as HTMLInputElement).value;
     const password = (document.getElementById("loginPass") as HTMLInputElement).value;
+    const loginError = document.getElementById("loginError");
+
+    if (loginError) {
+        loginError.style.display = "none";
+        loginError.textContent = "";
+    }
 
     try {
         const res = await ApiService.post("/auth/login", { contact, password });
         Auth.saveSession(res.access_token, res.user);
-        showSuccessModal("Welcome Back!", `Hello ${res.user.name}, you are now logged in.`);
+        showSuccessModal("Welcome Back!", `Hello ${res.user.name}, you are now signed in.`);
         updateAuthUI();
         switchTab("profile");
     } catch (err: any) {
-        alert("Login failed: " + err.message);
+        if (loginError) {
+            loginError.style.display = "block";
+            loginError.textContent = err.message || "Invalid mobile number or password.";
+        } else {
+            alert("Login failed: " + err.message);
+        }
     }
 });
 
@@ -1143,35 +1264,33 @@ function updateAuthUI() {
     const user = Auth.getUser();
     const loginLink = document.getElementById("tab-link-login");
     const profileLink = document.getElementById("tab-link-profile");
-    const nameDisplay = document.getElementById("profileNameDisplay");
 
     if (user) {
         if (loginLink) loginLink.style.display = "none";
-        if (profileLink) profileLink.style.display = "block";
-        if (nameDisplay) nameDisplay.textContent = user.name;
+        if (profileLink) {
+            profileLink.style.display = "inline-flex";
+            profileLink.textContent = user.name ? user.name.split(" ")[0] : "My Profile";
+        }
     } else {
-        if (loginLink) loginLink.style.display = "block";
+        if (loginLink) loginLink.style.display = "inline-flex";
         if (profileLink) profileLink.style.display = "none";
     }
 }
 
 // ==========================================
-// PORTAL ROUTING / INITS
+// PORTAL INITS
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
-    // 1. Dashboard widgets (if on index.html)
+    updateAuthUI();
     initDashboardWidgets();
 
-    // 2. Stepper & Tabs (if on home.html)
-    const isHub = document.querySelector(".portal-container");
-    if (isHub) {
+    const isPortal = document.querySelector(".stepper-progress") || document.querySelector(".portal-wrapper");
+    if (isPortal) {
         initTabs();
         initRegistrationStepper();
-        updateAuthUI();
         showStep(1);
     }
 
-    // 3. Theme Toggle Setup
     const themeBtn = document.getElementById("theme-toggle");
     if (themeBtn) {
         themeBtn.addEventListener("click", () => {
@@ -1180,22 +1299,39 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // 4. Mobile Nav Menu Toggle
-    const navToggle = document.getElementById("navMenuToggle");
-    const navLinks = document.getElementById("navLinks");
-    if (navToggle && navLinks) {
-        const closeMenu = () => {
-            navLinks.classList.remove("mobile-open");
-            navToggle.classList.remove("active");
-            navToggle.setAttribute("aria-expanded", "false");
-        };
-        navToggle.addEventListener("click", () => {
-            const isOpen = navLinks.classList.toggle("mobile-open");
-            navToggle.classList.toggle("active", isOpen);
-            navToggle.setAttribute("aria-expanded", String(isOpen));
-        });
-        navLinks.querySelectorAll(".nav-link").forEach(link => {
-            link.addEventListener("click", closeMenu);
-        });
-    }
+    // Prayer Form Submission Handler
+    document.getElementById("publicPrayerForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = (document.getElementById("prayerName") as HTMLInputElement).value;
+        const contact = (document.getElementById("prayerContact") as HTMLInputElement).value;
+        const category = (document.getElementById("prayerCategory") as HTMLSelectElement).value;
+        const request_text = (document.getElementById("prayerText") as HTMLTextAreaElement).value;
+        const feedback = document.getElementById("prayerFeedback");
+
+        setBtnLoading("submitPrayerBtn", true, "Submit Prayer Request");
+
+        try {
+            await ApiService.post("/prayer-requests", {
+                name,
+                contact: contact || null,
+                category,
+                request_text,
+                is_confidential: true
+            });
+            if (feedback) {
+                feedback.style.display = "block";
+                feedback.style.color = "var(--success)";
+                feedback.textContent = "🙏 Thank you! Your prayer request has been received by our pastoral team.";
+            }
+            (document.getElementById("publicPrayerForm") as HTMLFormElement | null)?.reset();
+        } catch (err: any) {
+            if (feedback) {
+                feedback.style.display = "block";
+                feedback.style.color = "var(--danger)";
+                feedback.textContent = "Error: " + err.message;
+            }
+        } finally {
+            setBtnLoading("submitPrayerBtn", false, "Submit Prayer Request");
+        }
+    });
 });

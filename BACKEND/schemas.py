@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional
-from datetime import date
+from datetime import date, datetime
 
 class SpiritualDetailsSchema(BaseModel):
     accepted_jesus: bool = False
@@ -129,6 +129,14 @@ class CalendarEventSchema(BaseModel):
     guest_preacher: Optional[str] = None
     guest_testimony: Optional[str] = None
     communion: bool = False
+
+class PrayerRequestSchema(BaseModel):
+    name: str
+    contact: Optional[str] = None
+    email: Optional[str] = None
+    category: str = "general" # 'healing', 'family', 'salvation', 'financial', 'general'
+    request_text: str
+    is_confidential: bool = True
 
 class AdminLoginSchema(BaseModel):
     email: str
