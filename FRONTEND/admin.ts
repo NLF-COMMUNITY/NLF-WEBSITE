@@ -1,18 +1,40 @@
+import { MemberRecord, RsvpRecord, PrayerRequest, AdminStats } from './types';
+
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
-const getAdminToken = () => localStorage.getItem("nlf_admin_token");
+const getAdminToken = (): string | null => localStorage.getItem("nlf_admin_token");
 
 let currentTab: "members" | "rsvps" | "prayers" = "members";
-let cachedMembers: any[] = [];
-let cachedRsvps: any[] = [];
-let cachedPrayers: any[] = [];
+let cachedMembers: MemberRecord[] = [];
+let cachedRsvps: RsvpRecord[] = [];
+let cachedPrayers: PrayerRequest[] = [];
 
+// ==========================================
+// SECURITY / XSS SANITIZATION
+// ==========================================
+function escapeHtml(input: any): string {
+    if (input === null || input === undefined) return "";
+    return String(input)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+// ==========================================
+// AUTHENTICATION
+// ==========================================
 async function adminLogin(e: Event) {
     e.preventDefault();
-    const email = (document.getElementById("adminEmail") as HTMLInputElement).value;
-    const password = (document.getElementById("adminPassword") as HTMLInputElement).value;
+    const emailInput = document.getElementById("adminEmail") as HTMLInputElement;
+    const passwordInput = document.getElementById("adminPassword") as HTMLInputElement;
     const errDiv = document.getElementById("loginErrMsg");
     
+    if (!emailInput || !passwordInput) return;
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
     if (errDiv) {
         errDiv.style.display = "none";
         errDiv.textContent = "";
@@ -21,7 +43,10 @@ async function adminLogin(e: Event) {
     try {
         const res = await fetch(`${API_URL}/auth/admin/login`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
             body: JSON.stringify({ email, password })
         });
         const data = await res.json();
@@ -39,21 +64,31 @@ async function adminLogin(e: Event) {
     }
 }
 
-async function fetchAdminData(endpoint: string) {
+async function fetchAdminData<T>(endpoint: string): Promise<T> {
+    const token = getAdminToken();
     const res = await fetch(`${API_URL}${endpoint}`, {
-        headers: { "Authorization": `Bearer ${getAdminToken()}` }
+        headers: { 
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/json"
+        }
     });
     if (res.status === 401) {
         localStorage.removeItem("nlf_admin_token");
         window.location.reload();
     }
-    if (!res.ok) throw new Error("Failed to fetch data");
+    if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.detail || "Failed to fetch data");
+    }
     return await res.json();
 }
 
+// ==========================================
+// DASHBOARD STATS
+// ==========================================
 async function loadStats() {
     try {
-        const stats = await fetchAdminData("/admin/stats");
+        const stats = await fetchAdminData<AdminStats>("/admin/stats");
         
         const statMembers = document.getElementById("stat-members");
         const statRsvps = document.getElementById("stat-rsvps");
@@ -72,9 +107,9 @@ async function loadStats() {
         if (banner && list) {
             if (celebrations.length > 0) {
                 banner.style.display = "block";
-                list.innerHTML = celebrations.map((c: any) => `
+                list.innerHTML = celebrations.map(c => `
                     <span class="celebration-pill" style="display:inline-block;background:rgba(217,119,6,0.15);padding:4px 10px;border-radius:20px;font-size:12.5px;margin-right:6px;">
-                        ${c.type === "birthday" ? "🎂" : "💍"} <strong>${c.name}</strong> (${c.type})
+                        ${c.type === "birthday" ? "🎂" : "💍"} <strong>${escapeHtml(c.name)}</strong> (${escapeHtml(c.type)})
                     </span>
                 `).join("");
             } else {
@@ -86,10 +121,14 @@ async function loadStats() {
     }
 }
 
-function renderMembersTable(members: any[]) {
-    const head = document.getElementById("table-head")!;
-    const body = document.getElementById("table-body")!;
+// ==========================================
+// MEMBERS TAB
+// ==========================================
+function renderMembersTable(members: MemberRecord[]) {
+    const head = document.getElementById("table-head");
+    const body = document.getElementById("table-body");
     const rowCount = document.getElementById("rowCount");
+    if (!head || !body) return;
     
     head.innerHTML = `
         <th>Name</th>
@@ -107,25 +146,29 @@ function renderMembersTable(members: any[]) {
         return;
     }
 
-    body.innerHTML = members.map((m: any) => {
+    body.innerHTML = members.map(m => {
         const marriedBadge = m.is_married 
             ? `<span style="background:rgba(16,185,129,0.15);color:var(--success);padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;">Married</span>` 
             : `<span style="color:var(--text-muted);font-size:12px;">Single</span>`;
         
         const childrenCount = (m.children && Array.isArray(m.children)) ? m.children.length : 0;
         const contactInfo = m.whatsapp && m.whatsapp !== m.contact 
-            ? `${m.contact} <br><small style="color:var(--text-muted);">WA: ${m.whatsapp}</small>` 
-            : (m.contact || "—");
+            ? `${escapeHtml(m.contact)} <br><small style="color:var(--text-muted);">WA: ${escapeHtml(m.whatsapp)}</small>` 
+            : (escapeHtml(m.contact) || "—");
+
+        const registeredDate = m.created_at 
+            ? new Date(m.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) 
+            : "—";
 
         return `
             <tr>
-                <td><strong>${m.name}</strong> ${m.preferred_name ? `<br><small style="color:var(--text-muted);">(${m.preferred_name})</small>` : ""}</td>
-                <td>${m.email || "—"}</td>
+                <td><strong>${escapeHtml(m.name)}</strong> ${m.preferred_name ? `<br><small style="color:var(--text-muted);">(${escapeHtml(m.preferred_name)})</small>` : ""}</td>
+                <td>${escapeHtml(m.email) || "—"}</td>
                 <td>${contactInfo}</td>
-                <td>${m.occupation || "<span style='color:var(--text-subtle);'>—</span>"}</td>
+                <td>${escapeHtml(m.occupation) || "<span style='color:var(--text-subtle);'>—</span>"}</td>
                 <td>${marriedBadge}</td>
                 <td>${childrenCount > 0 ? `<span style="font-weight:600;">${childrenCount}</span>` : "0"}</td>
-                <td>${m.created_at ? new Date(m.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "—"}</td>
+                <td>${registeredDate}</td>
             </tr>
         `;
     }).join("");
@@ -135,22 +178,27 @@ function renderMembersTable(members: any[]) {
 
 async function loadMembers() {
     currentTab = "members";
-    document.getElementById("page-title")!.textContent = "Registered Members";
-    const body = document.getElementById("table-body")!;
-    body.innerHTML = "<tr><td colspan='7' style='text-align:center;padding:32px;'>Loading members...</td></tr>";
+    const pageTitle = document.getElementById("page-title");
+    const body = document.getElementById("table-body");
+    if (pageTitle) pageTitle.textContent = "Registered Members";
+    if (body) body.innerHTML = "<tr><td colspan='7' style='text-align:center;padding:32px;'>Loading members...</td></tr>";
     
     try {
-        cachedMembers = await fetchAdminData("/admin/members");
+        cachedMembers = await fetchAdminData<MemberRecord[]>("/admin/members");
         renderMembersTable(cachedMembers);
     } catch (err) {
-        body.innerHTML = "<tr><td colspan='7' style='text-align:center;padding:32px;color:var(--danger);'>Error loading members</td></tr>";
+        if (body) body.innerHTML = "<tr><td colspan='7' style='text-align:center;padding:32px;color:var(--danger);'>Error loading members</td></tr>";
     }
 }
 
-function renderRsvpsTable(rsvps: any[]) {
-    const head = document.getElementById("table-head")!;
-    const body = document.getElementById("table-body")!;
+// ==========================================
+// RSVPS TAB
+// ==========================================
+function renderRsvpsTable(rsvps: RsvpRecord[]) {
+    const head = document.getElementById("table-head");
+    const body = document.getElementById("table-body");
     const rowCount = document.getElementById("rowCount");
+    if (!head || !body) return;
     
     head.innerHTML = `
         <th>Member Name</th>
@@ -169,20 +217,23 @@ function renderRsvpsTable(rsvps: any[]) {
         return;
     }
 
-    body.innerHTML = rsvps.map((r: any) => {
+    body.innerHTML = rsvps.map(r => {
         const guestCount = (r.guest_1 ? 1 : 0) + (r.guest_2 ? 1 : 0) + (r.guest_3 ? 1 : 0) + (r.guest_4 ? 1 : 0);
         const childCount = (r.child_1 ? 1 : 0) + (r.child_2 ? 1 : 0) + (r.child_3 ? 1 : 0);
+        const rsvpDate = r.rsvp_date 
+            ? new Date(r.rsvp_date).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) 
+            : "—";
 
         return `
             <tr>
-                <td><strong>${r.member_name}</strong></td>
-                <td>${r.contact || "—"}</td>
+                <td><strong>${escapeHtml(r.member_name)}</strong></td>
+                <td>${escapeHtml(r.contact) || "—"}</td>
                 <td>${r.person ? "✓" : "—"}</td>
                 <td>${r.spouse ? "✓" : "—"}</td>
                 <td>${childCount > 0 ? childCount : "—"}</td>
                 <td>${guestCount > 0 ? guestCount : "—"}</td>
                 <td><strong>${r.guest_family_count || 0}</strong></td>
-                <td>${r.rsvp_date ? new Date(r.rsvp_date).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "—"}</td>
+                <td>${rsvpDate}</td>
             </tr>
         `;
     }).join("");
@@ -192,22 +243,27 @@ function renderRsvpsTable(rsvps: any[]) {
 
 async function loadRsvps() {
     currentTab = "rsvps";
-    document.getElementById("page-title")!.textContent = "Fellowship Lunch RSVPs";
-    const body = document.getElementById("table-body")!;
-    body.innerHTML = "<tr><td colspan='8' style='text-align:center;padding:32px;'>Loading RSVPs...</td></tr>";
+    const pageTitle = document.getElementById("page-title");
+    const body = document.getElementById("table-body");
+    if (pageTitle) pageTitle.textContent = "Fellowship Lunch RSVPs";
+    if (body) body.innerHTML = "<tr><td colspan='8' style='text-align:center;padding:32px;'>Loading RSVPs...</td></tr>";
     
     try {
-        cachedRsvps = await fetchAdminData("/admin/rsvps");
+        cachedRsvps = await fetchAdminData<RsvpRecord[]>("/admin/rsvps");
         renderRsvpsTable(cachedRsvps);
     } catch (err) {
-        body.innerHTML = "<tr><td colspan='8' style='text-align:center;padding:32px;color:var(--danger);'>Error loading RSVPs</td></tr>";
+        if (body) body.innerHTML = "<tr><td colspan='8' style='text-align:center;padding:32px;color:var(--danger);'>Error loading RSVPs</td></tr>";
     }
 }
 
-function renderPrayersTable(prayers: any[]) {
-    const head = document.getElementById("table-head")!;
-    const body = document.getElementById("table-body")!;
+// ==========================================
+// PRAYER REQUESTS TAB
+// ==========================================
+function renderPrayersTable(prayers: PrayerRequest[]) {
+    const head = document.getElementById("table-head");
+    const body = document.getElementById("table-body");
     const rowCount = document.getElementById("rowCount");
+    if (!head || !body) return;
     
     head.innerHTML = `
         <th>Name</th>
@@ -223,33 +279,43 @@ function renderPrayersTable(prayers: any[]) {
         return;
     }
 
-    body.innerHTML = prayers.map((p: any) => `
-        <tr>
-            <td><strong>${p.name}</strong></td>
-            <td>${p.contact || p.email || "—"}</td>
-            <td><span style="background:var(--primary-light);color:var(--primary);padding:3px 8px;border-radius:4px;font-size:12px;font-weight:700;text-transform:capitalize;">${p.category || "General"}</span></td>
-            <td style="max-width:340px;font-size:13px;line-height:1.5;">${p.request_text}</td>
-            <td>${p.submitted_at ? new Date(p.submitted_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "—"}</td>
-        </tr>
-    `).join("");
+    body.innerHTML = prayers.map(p => {
+        const submittedDate = p.submitted_at 
+            ? new Date(p.submitted_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) 
+            : "—";
+
+        return `
+            <tr>
+                <td><strong>${escapeHtml(p.name)}</strong></td>
+                <td>${escapeHtml(p.contact || p.email) || "—"}</td>
+                <td><span style="background:var(--primary-light);color:var(--primary);padding:3px 8px;border-radius:4px;font-size:12px;font-weight:700;text-transform:capitalize;">${escapeHtml(p.category || "General")}</span></td>
+                <td style="max-width:340px;font-size:13px;line-height:1.5;">${escapeHtml(p.request_text)}</td>
+                <td>${submittedDate}</td>
+            </tr>
+        `;
+    }).join("");
 
     if (rowCount) rowCount.textContent = `Showing ${prayers.length} prayer request${prayers.length === 1 ? "" : "s"}`;
 }
 
 async function loadPrayers() {
     currentTab = "prayers";
-    document.getElementById("page-title")!.textContent = "Prayer Requests";
-    const body = document.getElementById("table-body")!;
-    body.innerHTML = "<tr><td colspan='5' style='text-align:center;padding:32px;'>Loading prayer requests...</td></tr>";
+    const pageTitle = document.getElementById("page-title");
+    const body = document.getElementById("table-body");
+    if (pageTitle) pageTitle.textContent = "Prayer Requests";
+    if (body) body.innerHTML = "<tr><td colspan='5' style='text-align:center;padding:32px;'>Loading prayer requests...</td></tr>";
     
     try {
-        cachedPrayers = await fetchAdminData("/admin/prayer-requests");
+        cachedPrayers = await fetchAdminData<PrayerRequest[]>("/admin/prayer-requests");
         renderPrayersTable(cachedPrayers);
     } catch (err) {
-        body.innerHTML = "<tr><td colspan='5' style='text-align:center;padding:32px;color:var(--danger);'>Error loading prayer requests</td></tr>";
+        if (body) body.innerHTML = "<tr><td colspan='5' style='text-align:center;padding:32px;color:var(--danger);'>Error loading prayer requests</td></tr>";
     }
 }
 
+// ==========================================
+// SEARCH HANDLING
+// ==========================================
 function handleSearch(query: string) {
     const q = query.trim().toLowerCase();
     if (currentTab === "members") {
@@ -288,6 +354,15 @@ function handleSearch(query: string) {
     }
 }
 
+// ==========================================
+// CSV EXPORT (RFC 4180 COMPLIANT)
+// ==========================================
+function escapeCsvCell(val: any): string {
+    if (val === null || val === undefined) return '""';
+    const str = String(val).replace(/"/g, '""');
+    return `"${str}"`;
+}
+
 function exportToCsv() {
     if (currentTab === "members") {
         if (cachedMembers.length === 0) {
@@ -296,17 +371,17 @@ function exportToCsv() {
         }
         const headers = ["ID", "Name", "Preferred Name", "Email", "Contact", "WhatsApp", "DOB", "Gender", "Occupation", "Married", "Registered At"];
         const rows = cachedMembers.map(m => [
-            `"${m.id || m._id || ""}"`,
-            `"${m.name || ""}"`,
-            `"${m.preferred_name || ""}"`,
-            `"${m.email || ""}"`,
-            `"${m.contact || ""}"`,
-            `"${m.whatsapp || ""}"`,
-            `"${m.dob ? new Date(m.dob).toISOString().split('T')[0] : ""}"`,
-            `"${m.gender || ""}"`,
-            `"${m.occupation || ""}"`,
-            `"${m.is_married ? "Yes" : "No"}"`,
-            `"${m.created_at ? new Date(m.created_at).toISOString() : ""}"`
+            escapeCsvCell(m.id || m._id || ""),
+            escapeCsvCell(m.name || ""),
+            escapeCsvCell(m.preferred_name || ""),
+            escapeCsvCell(m.email || ""),
+            escapeCsvCell(m.contact || ""),
+            escapeCsvCell(m.whatsapp || ""),
+            escapeCsvCell(m.dob ? new Date(m.dob).toISOString().split('T')[0] : ""),
+            escapeCsvCell(m.gender || ""),
+            escapeCsvCell(m.occupation || ""),
+            escapeCsvCell(m.is_married ? "Yes" : "No"),
+            escapeCsvCell(m.created_at ? new Date(m.created_at).toISOString() : "")
         ]);
         downloadCsv("nlf_members.csv", [headers.join(","), ...rows.map(r => r.join(","))].join("\n"));
     } else if (currentTab === "rsvps") {
@@ -316,8 +391,8 @@ function exportToCsv() {
         }
         const headers = ["Member Name", "Contact", "Self", "Spouse", "Child 1", "Child 2", "Child 3", "Guest 1", "Guest 2", "Guest 3", "Guest 4", "Family Count", "RSVP Date"];
         const rows = cachedRsvps.map(r => [
-            `"${r.member_name || ""}"`,
-            `"${r.contact || ""}"`,
+            escapeCsvCell(r.member_name || ""),
+            escapeCsvCell(r.contact || ""),
             r.person ? "1" : "0",
             r.spouse ? "1" : "0",
             r.child_1 ? "1" : "0",
@@ -327,8 +402,8 @@ function exportToCsv() {
             r.guest_2 ? "1" : "0",
             r.guest_3 ? "1" : "0",
             r.guest_4 ? "1" : "0",
-            r.guest_family_count || "0",
-            `"${r.rsvp_date ? new Date(r.rsvp_date).toISOString() : ""}"`
+            escapeCsvCell(r.guest_family_count || "0"),
+            escapeCsvCell(r.rsvp_date ? new Date(r.rsvp_date).toISOString() : "")
         ]);
         downloadCsv("nlf_fellowship_rsvps.csv", [headers.join(","), ...rows.map(r => r.join(","))].join("\n"));
     } else {
@@ -338,11 +413,11 @@ function exportToCsv() {
         }
         const headers = ["Name", "Contact", "Category", "Prayer Request", "Date"];
         const rows = cachedPrayers.map(p => [
-            `"${p.name || ""}"`,
-            `"${p.contact || p.email || ""}"`,
-            `"${p.category || ""}"`,
-            `"${(p.request_text || "").replace(/"/g, '""')}"`,
-            `"${p.submitted_at || ""}"`
+            escapeCsvCell(p.name || ""),
+            escapeCsvCell(p.contact || p.email || ""),
+            escapeCsvCell(p.category || ""),
+            escapeCsvCell(p.request_text || ""),
+            escapeCsvCell(p.submitted_at || "")
         ]);
         downloadCsv("nlf_prayer_requests.csv", [headers.join(","), ...rows.map(r => r.join(","))].join("\n"));
     }
@@ -367,14 +442,18 @@ function updateNav(activeId: string) {
 }
 
 function initDashboard() {
+    const loginView = document.getElementById("login-view");
+    const dashboardView = document.getElementById("dashboard-view");
+    if (!loginView || !dashboardView) return;
+
     if (!getAdminToken()) {
-        document.getElementById("login-view")!.style.display = "flex";
-        document.getElementById("dashboard-view")!.style.display = "none";
+        loginView.style.display = "flex";
+        dashboardView.style.display = "none";
         return;
     }
     
-    document.getElementById("login-view")!.style.display = "none";
-    document.getElementById("dashboard-view")!.style.display = "flex";
+    loginView.style.display = "none";
+    dashboardView.style.display = "flex";
     
     loadStats();
     loadMembers();

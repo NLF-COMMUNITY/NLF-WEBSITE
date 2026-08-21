@@ -3,10 +3,21 @@ import { RegistrationPayload, FellowshipRsvps, CalendarEvent } from './types';
 // ==========================================
 // CONFIGURATION & API
 // ==========================================
+const rawApiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 const CONFIG = {
-    API_URL: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
-    TIMEOUT: 12000
+    API_URL: rawApiUrl.replace(/\/+$/, ""),
+    TIMEOUT: 15000
 };
+
+export function escapeHtml(input: any): string {
+    if (input === null || input === undefined) return "";
+    return String(input)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
 
 const Auth = {
     getToken: () => localStorage.getItem("nlf_token"),
@@ -165,9 +176,9 @@ async function initDashboardWidgets() {
                     <div class="feature-card" style="display:flex;align-items:center;gap:18px;padding:18px 24px;margin-bottom:14px;">
                         <div style="background:var(--primary-light);color:var(--primary);font-weight:800;font-size:14px;padding:8px 14px;border-radius:var(--radius-sm);text-align:center;min-width:68px;">${new Date(e.event_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</div>
                         <div style="flex:1;">
-                            <strong style="font-size:16px;color:var(--text-main);display:block;margin-bottom:2px;">${e.title}</strong>
-                            ${e.preacher ? `<span style="font-size:13px;color:var(--text-muted);margin-right:12px;">🎙 Preacher: <strong>${e.preacher}</strong></span>` : ''}
-                            ${e.worship_leader ? `<span style="font-size:13px;color:var(--text-muted);">🎵 Worship: <strong>${e.worship_leader}</strong></span>` : ''}
+                            <strong style="font-size:16px;color:var(--text-main);display:block;margin-bottom:2px;">${escapeHtml(e.title)}</strong>
+                            ${e.preacher ? `<span style="font-size:13px;color:var(--text-muted);margin-right:12px;">🎙 Preacher: <strong>${escapeHtml(e.preacher)}</strong></span>` : ''}
+                            ${e.worship_leader ? `<span style="font-size:13px;color:var(--text-muted);">🎵 Worship: <strong>${escapeHtml(e.worship_leader)}</strong></span>` : ''}
                         </div>
                     </div>
                 `).join('');

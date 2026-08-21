@@ -122,6 +122,12 @@ export interface RegistrationPayload {
   rsvp: FellowshipRsvps | null;
 }
 
+export interface MemberRecord extends RegistrationPayload {
+  _id: string;
+  id?: string;
+  created_at?: string;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
@@ -136,6 +142,7 @@ export interface CalendarEvent {
 }
 
 export interface PrayerRequest {
+  _id?: string;
   id?: string;
   name: string;
   contact?: string | null;
@@ -144,4 +151,43 @@ export interface PrayerRequest {
   request_text: string;
   is_confidential: boolean;
   submitted_at?: string;
+  status?: string;
+}
+
+export interface AdminStats {
+  total_members: number;
+  total_rsvps: number;
+  upcoming_events: number;
+  todays_celebrations: Array<{
+    type: "birthday" | "anniversary";
+    name: string;
+  }>;
+}
+
+export interface RsvpRecord {
+  _id?: string;
+  member_name: string;
+  contact: string;
+  person: boolean;
+  spouse: boolean;
+  child_1: boolean;
+  child_2: boolean;
+  child_3: boolean;
+  guest_1: boolean;
+  guest_2: boolean;
+  guest_3: boolean;
+  guest_4: boolean;
+  guest_family_count: number;
+  rsvp_date?: string;
+}
+
+export interface RsvpReportResponse {
+  total_headcount: number;
+  breakdown: {
+    members: number;
+    spouses: number;
+    children: number;
+    guests: number;
+  };
+  total_rsvp_forms: number;
 }
