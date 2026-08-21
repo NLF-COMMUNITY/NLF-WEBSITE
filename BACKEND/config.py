@@ -1,31 +1,63 @@
 # config.py
-
 import os
+from typing import List
 from dotenv import load_dotenv
 
 # Load variables from .env when running locally
 load_dotenv()
 
-# 
 class Settings:
+    # Environment
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
+    DEBUG: bool = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
-    # Application
-    PORT: str = os.getenv("PORT", "8000")
+    # Application Server
+    PORT: int = int(os.getenv("PORT", "8000"))
+    HOST: str = os.getenv("HOST", "0.0.0.0")
 
-    # MongoDB
-    MONGO_URI: str = os.getenv("MONGO_URI")
-    DB_NAME: str = os.getenv("DB_NAME", "nlf_community")
-
-    # Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY")
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
-
-    # Frontend
-    FRONTEND_URL: str = os.getenv(
-        "FRONTEND_URL",
-        "http://localhost:5173"
+    # MongoDB Configuration
+    MONGO_URI: str = os.getenv(
+        "MONGO_URI",
+        "mongodb://localhost:27017"
     )
+    DB_NAME: str = os.getenv("DB_NAME", "nlf_community")
+    MONGO_MAX_POOL_SIZE: int = int(os.getenv("MONGO_MAX_POOL_SIZE", "50"))
+    MONGO_MIN_POOL_SIZE: int = int(os.getenv("MONGO_MIN_POOL_SIZE", "10"))
+    MONGO_TIMEOUT_MS: int = int(os.getenv("MONGO_TIMEOUT_MS", "30000"))
+
+    # Security & JWT
+    SECRET_KEY: str = os.getenv(
+        "SECRET_KEY",
+        "nlf-super-secret-key-change-this-in-production-2025"
+    )
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24 * 7))) # 7 days
+
+    # Admin Defaults (used on first DB initialization if no admin exists)
+    DEFAULT_ADMIN_NAME: str = os.getenv("DEFAULT_ADMIN_NAME", "Super Admin")
+    DEFAULT_ADMIN_EMAIL: str = os.getenv("DEFAULT_ADMIN_EMAIL", "admin@nlf.com")
+    DEFAULT_ADMIN_PASSWORD: str = os.getenv("DEFAULT_ADMIN_PASSWORD", "admin123")
+
+    # Frontend URL & CORS
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:5173")
+    
+    @property
+    def cors_origins(self) -> List[str]:
+        configured = os.getenv("CORS_ORIGINS", "")
+        origins = [
+            self.FRONTEND_URL,
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "https://nlf-chennai.vercel.app",
+            "https://nlf-website-frontend.vercel.app"
+        ]
+        if configured:
+            extra = [o.strip() for o in configured.split(",") if o.strip()]
+            origins.extend(extra)
+        # Deduplicate while preserving order
+        return list(dict.fromkeys(origins))
 
 
 settings = Settings()

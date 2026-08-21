@@ -1,10 +1,43 @@
-# File to ignore the Large Files inside the GIT.
-
-# Ignore Virtual environment
-nlf_temp_v
+# Environment Variables
 .env
-conn_test.py
-# Ignore Python Cache
-__pycache__/
+.env.local
+.env.*.local
+*.env
 
-venv
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+nlf_temp_v/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node.js & Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+FRONTEND/dist/
+FRONTEND/.vite/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Temporary files
+conn_test.py
+*.tmp

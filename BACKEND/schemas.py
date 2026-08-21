@@ -1,5 +1,6 @@
+# schemas.py
 from pydantic import BaseModel, EmailStr, Field
-from typing import List, Optional
+from typing import List, Optional, Any, Dict
 from datetime import date, datetime
 
 class SpiritualDetailsSchema(BaseModel):
@@ -138,6 +139,21 @@ class PrayerRequestSchema(BaseModel):
     request_text: str
     is_confidential: bool = True
 
-class AdminLoginSchema(BaseModel):
-    email: str
+class MemberLoginSchema(BaseModel):
+    contact: str = Field(..., description="10-digit mobile number or email")
     password: str
+
+class AdminLoginSchema(BaseModel):
+    email: EmailStr
+    password: str
+
+class TokenResponseSchema(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: Dict[str, Any]
+
+class HealthResponseSchema(BaseModel):
+    status: str
+    database: str
+    timestamp: datetime
+    version: str
