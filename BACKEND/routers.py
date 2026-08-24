@@ -1,6 +1,7 @@
 # routers.py
 import logging
 import re
+import secrets
 from typing import Dict, Any, List, Optional
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
@@ -10,6 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from fastapi import APIRouter, HTTPException, status, Header, Depends
 
 from database import get_db, pwd_context, check_db_health
+from email_service import send_email
 from schemas import (
     RegistrationPayload,
     CalendarEventSchema,
@@ -17,7 +19,10 @@ from schemas import (
     AdminLoginSchema,
     MemberLoginSchema,
     PrayerRequestSchema,
-    HealthResponseSchema
+    HealthResponseSchema,
+    SendOtpSchema,
+    VerifyOtpSchema,
+    UpdateProfileSchema
 )
 from config import settings
 
@@ -221,6 +226,30 @@ def get_current_user(current_member: Dict[str, Any] = Depends(get_current_member
     return current_member
 
 
+@router.patch("/auth/me")
+def update_my_profile(payload: UpdateProfileSchema, current_member: Dict[str, Any] = Depends(get_current_member)):
+    """Lets the authenticated member edit a small whitelist of their own details.
+
+    Phone/WhatsApp numbers, address, and other mandatory membership fields are
+    deliberately not accepted here — UpdateProfileSchema only exposes
+    preferred_name, occupation, and emergency_name.
+    """
+    db = get_db()
+    updates = payload.model_dump(exclude_unset=True)
+
+    if not updates:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
+
+    member_id = ObjectId(current_member["_id"])
+    db.members.update_one({"_id": member_id}, {"$set": updates})
+
+    updated = db.members.find_one({"_id": member_id})
+    updated["_id"] = str(updated["_id"])
+    updated["id"] = updated["_id"]
+    updated.pop("password_hash", None)
+    return updated
+
+
 # ============================================================
 # Admin Management Endpoints
 # ============================================================
@@ -363,6 +392,100 @@ def get_admin_stats():
 
 
 # ============================================================
+# Email OTP Verification (used during registration)
+# ============================================================
+
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_MAX_ATTEMPTS = 5
+
+@router.post("/auth/send-otp")
+def send_registration_otp(payload: SendOtpSchema):
+    """Sends a 6-digit email verification code for use during registration."""
+    db = get_db()
+    email_clean = payload.email.strip().lower()
+
+    if db.members.find_one({"email": email_clean}):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This email is already registered. Please sign in instead."
+        )
+
+    existing = db.otp_verifications.find_one({"email": email_clean})
+    if existing and existing.get("created_at"):
+        elapsed = (datetime.now() - existing["created_at"]).total_seconds()
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {int(OTP_RESEND_COOLDOWN_SECONDS - elapsed)}s before requesting another code."
+            )
+
+    otp_code = f"{secrets.randbelow(1_000_000):06d}"
+    db.otp_verifications.update_one(
+        {"email": email_clean},
+        {"$set": {
+            "otp_hash": pwd_context.hash(otp_code),
+            "expires_at": datetime.now() + timedelta(minutes=settings.OTP_EXPIRE_MINUTES),
+            "attempts": 0,
+            "verified": False,
+            "created_at": datetime.now()
+        }},
+        upsert=True
+    )
+
+    sent = send_email(
+        email_clean,
+        "Your NLF Chennai Verification Code",
+        f"Your New Life Fellowship Chennai email verification code is: {otp_code}\n\n"
+        f"This code expires in {settings.OTP_EXPIRE_MINUTES} minutes. "
+        "If you didn't request this, you can safely ignore this email."
+    )
+    if not sent:
+        logger.error(f"OTP email delivery failed or SMTP unconfigured for {email_clean}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send verification email right now. Please try again shortly."
+        )
+
+    return {"status": "success", "message": "Verification code sent to your email."}
+
+
+@router.post("/auth/verify-otp")
+def verify_registration_otp(payload: VerifyOtpSchema):
+    """Verifies a 6-digit email verification code sent via /auth/send-otp."""
+    db = get_db()
+    email_clean = payload.email.strip().lower()
+    record = db.otp_verifications.find_one({"email": email_clean})
+
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No verification code found for this email. Please request a new one."
+        )
+
+    if record.get("verified"):
+        return {"status": "success", "message": "Email already verified."}
+
+    if datetime.now() > record["expires_at"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This code has expired. Please request a new one."
+        )
+
+    if record.get("attempts", 0) >= OTP_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect attempts. Please request a new code."
+        )
+
+    if not pwd_context.verify(payload.otp, record["otp_hash"]):
+        db.otp_verifications.update_one({"email": email_clean}, {"$inc": {"attempts": 1}})
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect verification code.")
+
+    db.otp_verifications.update_one({"email": email_clean}, {"$set": {"verified": True}})
+    return {"status": "success", "message": "Email verified successfully."}
+
+
+# ============================================================
 # Member Registration Endpoints
 # ============================================================
 
@@ -383,6 +506,13 @@ def register_member(payload: RegistrationPayload):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Mobile number is already registered."
+        )
+
+    otp_record = db.otp_verifications.find_one({"email": email_clean, "verified": True})
+    if not otp_record:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please verify your email address before completing registration."
         )
 
     hashed_password = pwd_context.hash(payload.password)
@@ -473,6 +603,8 @@ def register_member(payload: RegistrationPayload):
             db.fellowship_rsvps.insert_one(rsvp_doc)
         except Exception as e:
             logger.warning(f"Error saving initial RSVP: {e}")
+
+    db.otp_verifications.delete_one({"email": email_clean})
 
     return {
         "status": "success",

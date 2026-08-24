@@ -87,6 +87,31 @@ const ApiService = {
         } finally {
             clearTimeout(id);
         }
+    },
+
+    async patch(endpoint: string, data: any): Promise<any> {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), CONFIG.TIMEOUT);
+        try {
+            const response = await fetch(`${CONFIG.API_URL}${endpoint}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    ...(Auth.getToken() ? { 'Authorization': `Bearer ${Auth.getToken()}` } : {})
+                },
+                body: JSON.stringify(data),
+                signal: controller.signal
+            });
+            if (response.status === 401) {
+                Auth.logout();
+            }
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || "Server error occurred");
+            return result;
+        } finally {
+            clearTimeout(id);
+        }
     }
 };
 
@@ -114,13 +139,30 @@ function calculateAge(birthdayStr: string): number {
     return age >= 0 ? age : 0;
 }
 
-function showSuccessModal(title: string, message: string) {
+// Rendered as real SVG rects (not a CSS repeating-linear-gradient background)
+// because html2canvas — used for the ID card JPG/PDF export — doesn't
+// reliably rasterize that gradient pattern; plain SVG shapes it handles fine.
+function renderBarcodeSvg(): string {
+    const widths = [2, 1, 3, 1, 2, 2, 1, 3, 2, 1, 1, 3, 2, 1, 2, 3, 1, 2, 1, 3, 2, 2, 1, 3, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2, 3, 1, 2, 1, 3, 2];
+    const gap = 2;
+    let x = 0;
+    const bars = widths.map(w => {
+        const rect = `<rect x="${x}" y="0" width="${w}" height="32" fill="#ffffff"/>`;
+        x += w + gap;
+        return rect;
+    }).join("");
+    return `<svg viewBox="0 0 ${x} 32" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">${bars}</svg>`;
+}
+
+function showSuccessModal(title: string, message: string, showWhatsappCta: boolean = false) {
     const modal = document.getElementById("successModal");
     const mTitle = document.getElementById("modalTitle");
     const mMsg = document.getElementById("modalMessage");
+    const whatsappBtn = document.getElementById("modalWhatsappBtn");
     if (modal && mTitle && mMsg) {
         mTitle.textContent = title;
         mMsg.textContent = message;
+        if (whatsappBtn) whatsappBtn.style.display = showWhatsappCta ? "flex" : "none";
         modal.classList.add("active");
     } else {
         alert(`${title}: ${message}`);
@@ -248,6 +290,101 @@ function renderSignInRequiredCard(title: string, message: string, iconName: stri
 }
 
 // ==========================================
+// PERSONAL & CONTACT PROFILE CARD (view + edit)
+// ==========================================
+function renderPersonalInfoCard(data: any, formattedDob: string, memberAge: number | null, editMode: boolean): string {
+    if (!editMode) {
+        return `
+            <div class="profile-details-grid">
+                <div class="profile-detail-card"><label>Full Name</label><p>${escapeHtml(data.name) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Preferred Name</label><p>${escapeHtml(data.preferred_name) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Date of Birth / Age</label><p>${formattedDob} ${memberAge ? `(${memberAge} yrs old)` : ""}</p></div>
+                <div class="profile-detail-card"><label>Gender</label><p>${escapeHtml(data.gender) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Primary Mobile</label><p>${escapeHtml(data.contact) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Secondary Phone</label><p>${escapeHtml(data.phone_2) || "—"}</p></div>
+                <div class="profile-detail-card"><label>WhatsApp Contact</label><p>${escapeHtml(data.whatsapp) || escapeHtml(data.contact) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Email Address</label><p>${escapeHtml(data.email) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Profession / Occupation</label><p>${escapeHtml(data.occupation) || "—"}</p></div>
+                <div class="profile-detail-card"><label>Emergency Contact</label><p>${data.emergency_name ? `${escapeHtml(data.emergency_name)} (${escapeHtml(data.emergency_phone) || "—"})` : "—"}</p></div>
+                <div class="profile-detail-card" style="grid-column: 1 / -1;"><label>Consolidated Residential Address</label><p style="white-space:pre-line;font-size:13.5px;">${escapeHtml(data.address) || "—"}</p></div>
+            </div>
+        `;
+    }
+
+    return `
+        <form id="editProfileForm">
+            <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:16px;">Name, email, mobile/WhatsApp numbers, date of birth, gender, and address are mandatory membership details — contact the church office to change those. Only the fields below are self-editable.</p>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="edit_preferred_name">Preferred Name</label>
+                    <input type="text" id="edit_preferred_name" value="${escapeHtml(data.preferred_name) || ""}" placeholder="How you like to be called">
+                </div>
+                <div class="form-group">
+                    <label for="edit_occupation">Profession / Occupation</label>
+                    <input type="text" id="edit_occupation" value="${escapeHtml(data.occupation) || ""}" placeholder="e.g. Software Engineer, Teacher">
+                </div>
+                <div class="form-group full-width">
+                    <label for="edit_emergency_name">Emergency Contact Name</label>
+                    <input type="text" id="edit_emergency_name" value="${escapeHtml(data.emergency_name) || ""}" placeholder="Relative or close friend">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;">
+                <button type="submit" id="saveProfileBtn" class="primary-btn">
+                    <i data-lucide="check" style="width:15px;height:15px;"></i>
+                    <span>Save Changes</span>
+                </button>
+                <button type="button" id="cancelEditProfileBtn" class="secondary-btn">Cancel</button>
+            </div>
+            <p id="editProfileStatus" class="mt-2" style="font-size:13px;font-weight:600;display:none;"></p>
+        </form>
+    `;
+}
+
+function attachPersonalCardHandlers(fullData: any, formattedDob: string, memberAge: number | null) {
+    const editBtn = document.getElementById("editProfileBtn");
+    const cardBody = document.getElementById("personalInfoCardBody");
+    if (!editBtn || !cardBody) return;
+
+    const enterEditMode = () => {
+        cardBody.innerHTML = renderPersonalInfoCard(fullData, formattedDob, memberAge, true);
+        editBtn.style.display = "none";
+        if ((window as any).lucide) (window as any).lucide.createIcons();
+
+        document.getElementById("cancelEditProfileBtn")?.addEventListener("click", () => {
+            cardBody.innerHTML = renderPersonalInfoCard(fullData, formattedDob, memberAge, false);
+            editBtn.style.display = "inline-flex";
+        });
+
+        document.getElementById("editProfileForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const statusMsg = document.getElementById("editProfileStatus");
+            const getVal = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value.trim() || "";
+
+            const payload = {
+                preferred_name: getVal("edit_preferred_name"),
+                occupation: getVal("edit_occupation"),
+                emergency_name: getVal("edit_emergency_name")
+            };
+
+            setBtnLoading("saveProfileBtn", true, "Save Changes");
+            try {
+                await ApiService.patch("/auth/me", payload);
+                await loadUserProfile();
+            } catch (err: any) {
+                setBtnLoading("saveProfileBtn", false, "Save Changes");
+                if (statusMsg) {
+                    statusMsg.style.color = "var(--danger)";
+                    statusMsg.textContent = err.message || "Failed to update profile.";
+                    statusMsg.style.display = "block";
+                }
+            }
+        });
+    };
+
+    editBtn.addEventListener("click", enterEditMode);
+}
+
+// ==========================================
 // MEMBER PROFILE TAB DATA LOADER
 // ==========================================
 async function loadUserProfile() {
@@ -300,8 +437,8 @@ async function loadUserProfile() {
                 </div>
                 <div style="display:flex;gap:10px;align-items:center;">
                     <button type="button" id="printMemberCardBtn" class="secondary-btn">
-                        <i data-lucide="printer" style="width:15px;height:15px;"></i>
-                        <span>Print / Save ID Card</span>
+                        <i data-lucide="download" style="width:15px;height:15px;"></i>
+                        <span>Save ID Card</span>
                     </button>
                     <button type="button" id="profileSignOutBtn" class="back-btn" style="color:var(--danger);border-color:var(--danger);">
                         <i data-lucide="log-out" style="width:15px;height:15px;"></i>
@@ -337,7 +474,7 @@ async function loadUserProfile() {
                         </div>
                     </div>
                     <div style="text-align:right;">
-                        <div class="member-id-barcode"></div>
+                        <div class="member-id-barcode">${renderBarcodeSvg()}</div>
                         <div style="font-size:10.5px;letter-spacing:0.1em;opacity:0.75;margin-top:6px;font-family:monospace;">${memberCode}</div>
                     </div>
                 </div>
@@ -352,49 +489,60 @@ async function loadUserProfile() {
             <!-- 4-KPI Stats Overview -->
             <div class="profile-kpi-grid">
                 <div class="profile-kpi-card">
-                    <div class="profile-kpi-lbl">Membership Status</div>
-                    <div class="profile-kpi-val" style="color:var(--success);">Active</div>
+                    <div class="profile-kpi-icon" style="background:var(--success-light);color:var(--success);"><i data-lucide="badge-check"></i></div>
+                    <div>
+                        <div class="profile-kpi-lbl">Membership Status</div>
+                        <div class="profile-kpi-val" style="color:var(--success);">Active</div>
+                    </div>
                 </div>
                 <div class="profile-kpi-card">
-                    <div class="profile-kpi-lbl">Water Baptism</div>
-                    <div class="profile-kpi-val" style="font-size:18px;">${spiritual.baptized ? "💧 Baptized" : "⏳ Pending"}</div>
+                    <div class="profile-kpi-icon" style="background:var(--accent-light);color:var(--accent);"><i data-lucide="droplet"></i></div>
+                    <div>
+                        <div class="profile-kpi-lbl">Water Baptism</div>
+                        <div class="profile-kpi-val">${spiritual.baptized ? "Baptized" : "Pending"}</div>
+                    </div>
                 </div>
                 <div class="profile-kpi-card">
-                    <div class="profile-kpi-lbl">Marital / Family</div>
-                    <div class="profile-kpi-val" style="font-size:18px;">${isMarried ? `💍 Married (${children.length} kids)` : "🧍 Single"}</div>
+                    <div class="profile-kpi-icon" style="background:var(--gold-light);color:var(--gold);"><i data-lucide="${isMarried ? "heart" : "user"}"></i></div>
+                    <div>
+                        <div class="profile-kpi-lbl">Marital / Family</div>
+                        <div class="profile-kpi-val">${isMarried ? `Married (${children.length} kids)` : "Single"}</div>
+                    </div>
                 </div>
                 <div class="profile-kpi-card">
-                    <div class="profile-kpi-lbl">Fellowship Lunch RSVP</div>
-                    <div class="profile-kpi-val" style="font-size:18px;color:var(--accent);">
-                        <a href="#" onclick="switchTab('rsvp')" style="color:inherit;text-decoration:none;font-size:16px;">Manage →</a>
+                    <div class="profile-kpi-icon" style="background:var(--primary-light);color:var(--primary);"><i data-lucide="utensils"></i></div>
+                    <div>
+                        <div class="profile-kpi-lbl">Fellowship Lunch RSVP</div>
+                        <div class="profile-kpi-val">
+                            <a href="#" onclick="switchTab('rsvp')" style="color:var(--primary);text-decoration:none;">Manage →</a>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- Personal & Contact Information Card -->
             <div class="card-box mb-4" style="max-width:100%;">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
-                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Personal & Contact Profile</h3>
-                    <span style="font-size:12px;font-weight:700;color:var(--text-subtle);">CONFIDENTIAL & SECURE</span>
+                <div class="profile-section-header" style="justify-content:space-between;flex-wrap:wrap;">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div class="profile-section-icon"><i data-lucide="user-circle"></i></div>
+                        <h3 style="font-size:18px;font-weight:800;color:var(--text-main);margin:0;">Personal & Contact Profile</h3>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:14px;">
+                        <span style="font-size:12px;font-weight:700;color:var(--text-subtle);">CONFIDENTIAL & SECURE</span>
+                        <button type="button" id="editProfileBtn" class="secondary-btn" style="padding:7px 16px;">
+                            <i data-lucide="pencil" style="width:13px;height:13px;"></i>
+                            <span>Edit Details</span>
+                        </button>
+                    </div>
                 </div>
-                <div class="profile-details-grid">
-                    <div class="profile-detail-card"><label>Full Name</label><p>${fullData.name || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Preferred Name</label><p>${fullData.preferred_name || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Date of Birth / Age</label><p>${formattedDob} ${memberAge ? `(${memberAge} yrs old)` : ""}</p></div>
-                    <div class="profile-detail-card"><label>Gender</label><p>${fullData.gender || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Primary Mobile</label><p>${fullData.contact || "—"}</p></div>
-                    <div class="profile-detail-card"><label>WhatsApp Contact</label><p>${fullData.whatsapp || fullData.contact || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Email Address</label><p>${fullData.email || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Profession / Occupation</label><p>${fullData.occupation || "—"}</p></div>
-                    <div class="profile-detail-card"><label>Emergency Contact</label><p>${fullData.emergency_name ? `${fullData.emergency_name} (${fullData.emergency_phone || "—"})` : "—"}</p></div>
-                    <div class="profile-detail-card" style="grid-column: 1 / -1;"><label>Consolidated Residential Address</label><p style="white-space:pre-line;font-size:13.5px;">${fullData.address || "—"}</p></div>
-                </div>
+                <div id="personalInfoCardBody">${renderPersonalInfoCard(fullData, formattedDob, memberAge, false)}</div>
             </div>
 
             <!-- Spiritual Background & Testimony Card -->
             <div class="card-box mb-4" style="max-width:100%;">
-                <div style="margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
-                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Spiritual Journey & Faith</h3>
+                <div class="profile-section-header">
+                    <div class="profile-section-icon" style="background:var(--accent-light);color:var(--accent);"><i data-lucide="heart-handshake"></i></div>
+                    <h3 style="font-size:18px;font-weight:800;color:var(--text-main);margin:0;">Spiritual Journey & Faith</h3>
                 </div>
                 <div class="profile-details-grid">
                     <div class="profile-detail-card"><label>Accepted Jesus Christ as Savior</label><p>${spiritual.accepted_jesus ? "✓ Confirmed Believer" : "No"}</p></div>
@@ -408,8 +556,9 @@ async function loadUserProfile() {
             <!-- Family & Household Card -->
             ${isMarried || children.length > 0 ? `
                 <div class="card-box mb-4" style="max-width:100%;">
-                    <div style="margin-bottom:18px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
-                        <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Family & Household Directory</h3>
+                    <div class="profile-section-header">
+                        <div class="profile-section-icon" style="background:var(--gold-light);color:var(--gold);"><i data-lucide="home"></i></div>
+                        <h3 style="font-size:18px;font-weight:800;color:var(--text-main);margin:0;">Family & Household Directory</h3>
                     </div>
                     ${isMarried && spouse ? `
                         <div class="spiritual-box mb-3">
@@ -441,8 +590,9 @@ async function loadUserProfile() {
 
             <!-- Enrolled Ministry Teams -->
             <div class="card-box mb-4" style="max-width:100%;">
-                <div style="margin-bottom:14px;border-bottom:1px solid var(--border-light);padding-bottom:12px;">
-                    <h3 style="font-size:18px;font-weight:800;color:var(--primary);margin:0;">Ministry Gifts & Serving Teams</h3>
+                <div class="profile-section-header" style="margin-bottom:16px;">
+                    <div class="profile-section-icon" style="background:rgba(139,92,246,0.15);color:#8b5cf6;"><i data-lucide="sparkles"></i></div>
+                    <h3 style="font-size:18px;font-weight:800;color:var(--text-main);margin:0;">Ministry Gifts & Serving Teams</h3>
                 </div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                     ${activeMinistries.length > 0 
@@ -464,8 +614,12 @@ async function loadUserProfile() {
         });
 
         document.getElementById("printMemberCardBtn")?.addEventListener("click", () => {
-            window.print();
+            const statusMsg = document.getElementById("exportFormatStatus");
+            if (statusMsg) statusMsg.style.display = "none";
+            document.getElementById("exportFormatModal")?.classList.add("active");
         });
+
+        attachPersonalCardHandlers(fullData, formattedDob, memberAge);
 
         if ((window as any).lucide) {
             (window as any).lucide.createIcons();
@@ -486,6 +640,9 @@ async function loadUserProfile() {
 function switchTab(tabId: string) {
     if (tabId === "profile" && !Auth.getUser()) {
         tabId = "login";
+    }
+    if (tabId === "register" && Auth.getUser()) {
+        tabId = "profile";
     }
     if (tabId === "login" && Auth.getUser()) {
         tabId = "profile";
@@ -520,6 +677,11 @@ function switchTab(tabId: string) {
         (window as any).lucide.createIcons();
     }
 }
+
+// main.ts is loaded as an ES module, so top-level functions are module-scoped,
+// not global — dynamically injected HTML using onclick="switchTab(...)" needs
+// it exposed on window explicitly, or those handlers fail silently.
+(window as any).switchTab = switchTab;
 
 async function prefillRegistrationForm() {
     const user = Auth.getUser();
@@ -618,6 +780,12 @@ function validateStep(step: number): boolean {
             valid = false;
         }
     });
+
+    if (step === 1 && valid && !isEmailVerified) {
+        alert("Please verify your email address before continuing to the next step.");
+        document.getElementById("emailOtpSection")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        valid = false;
+    }
 
     return valid;
 }
@@ -973,10 +1141,21 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
 
     try {
         await ApiService.post("/register", payload);
-        showSuccessModal("Welcome to NLF!", "Your church member registration has been successfully recorded.");
+        showSuccessModal("Welcome to NLF!", "Your church member registration has been successfully recorded. Join our WhatsApp group to stay connected with the community.", true);
         (document.getElementById("registrationForm") as HTMLFormElement | null)?.reset();
         const childCont = document.getElementById("childrenContainer");
         if (childCont) childCont.innerHTML = "";
+        isEmailVerified = false;
+        (document.getElementById("email") as HTMLInputElement | null)?.removeAttribute("readonly");
+        document.getElementById("otpInputGroup")?.style.setProperty("display", "none");
+        document.getElementById("verifyOtpBtn")?.style.setProperty("display", "none");
+        document.getElementById("otpStatusMsg")?.style.setProperty("display", "none");
+        const resendBtn = document.getElementById("sendOtpBtn") as HTMLButtonElement | null;
+        if (resendBtn) {
+            resendBtn.style.display = "inline-flex";
+            resendBtn.innerHTML = `<i data-lucide="send" style="width:14px;height:14px;"></i><span>Send Verification Code</span>`;
+            if ((window as any).lucide) (window as any).lucide.createIcons();
+        }
         showStep(1);
     } catch (err: any) {
         alert("Registration Error: " + err.message);
@@ -1277,15 +1456,18 @@ function updateAuthUI() {
     const user = Auth.getUser();
     const loginLink = document.getElementById("tab-link-login");
     const profileLink = document.getElementById("tab-link-profile");
+    const registerLink = document.getElementById("tab-link-register");
 
     if (user) {
         if (loginLink) loginLink.style.display = "none";
+        if (registerLink) registerLink.style.display = "none";
         if (profileLink) {
             profileLink.style.display = "inline-flex";
             profileLink.textContent = user.name ? user.name.split(" ")[0] : "My Profile";
         }
     } else {
         if (loginLink) loginLink.style.display = "inline-flex";
+        if (registerLink) registerLink.style.display = "inline-flex";
         if (profileLink) profileLink.style.display = "none";
     }
 }
@@ -1354,6 +1536,180 @@ function initPasswordHint() {
 }
 
 // ==========================================
+// MEMBER ID CARD EXPORT (JPG / PDF — card only, full color)
+// ==========================================
+function initIdCardExport() {
+    const modal = document.getElementById("exportFormatModal");
+    const closeBtn = document.getElementById("closeExportFormatBtn");
+    const jpgBtn = document.getElementById("exportAsJpgBtn") as HTMLButtonElement | null;
+    const pdfBtn = document.getElementById("exportAsPdfBtn") as HTMLButtonElement | null;
+    const statusMsg = document.getElementById("exportFormatStatus");
+    if (!modal || !jpgBtn || !pdfBtn) return;
+
+    const closeModal = () => {
+        modal.classList.remove("active");
+        if (statusMsg) statusMsg.style.display = "none";
+    };
+
+    closeBtn?.addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    const setBusy = (busy: boolean, message?: string) => {
+        jpgBtn.disabled = busy;
+        pdfBtn.disabled = busy;
+        if (!statusMsg) return;
+        if (message) {
+            statusMsg.style.display = "block";
+            statusMsg.style.color = "var(--text-muted)";
+            statusMsg.textContent = message;
+        }
+    };
+
+    const showError = (message: string) => {
+        if (!statusMsg) return;
+        statusMsg.style.display = "block";
+        statusMsg.style.color = "var(--danger)";
+        statusMsg.textContent = message;
+    };
+
+    const captureCard = async (): Promise<HTMLCanvasElement> => {
+        const cardEl = document.querySelector(".member-id-card-wrap") as HTMLElement | null;
+        const html2canvasFn = (window as any).html2canvas;
+        if (!cardEl || !html2canvasFn) {
+            throw new Error("Export tool not available. Please refresh and try again.");
+        }
+        return await html2canvasFn(cardEl, { scale: 2, useCORS: true });
+    };
+
+    jpgBtn.addEventListener("click", async () => {
+        setBusy(true, "Generating image...");
+        try {
+            const canvas = await captureCard();
+            const link = document.createElement("a");
+            link.download = "NLF-Member-ID-Card.jpg";
+            link.href = canvas.toDataURL("image/jpeg", 0.95);
+            link.click();
+            closeModal();
+        } catch (err: any) {
+            showError(err.message || "Failed to generate image.");
+        } finally {
+            setBusy(false);
+        }
+    });
+
+    pdfBtn.addEventListener("click", async () => {
+        setBusy(true, "Generating PDF...");
+        try {
+            const jspdfNs = (window as any).jspdf;
+            if (!jspdfNs) throw new Error("Export tool not available. Please refresh and try again.");
+            const canvas = await captureCard();
+            const imgData = canvas.toDataURL("image/jpeg", 0.95);
+            const pdf = new jspdfNs.jsPDF({
+                orientation: canvas.width > canvas.height ? "landscape" : "portrait",
+                unit: "px",
+                format: [canvas.width, canvas.height]
+            });
+            pdf.addImage(imgData, "JPEG", 0, 0, canvas.width, canvas.height);
+            pdf.save("NLF-Member-ID-Card.pdf");
+            closeModal();
+        } catch (err: any) {
+            showError(err.message || "Failed to generate PDF.");
+        } finally {
+            setBusy(false);
+        }
+    });
+}
+
+// ==========================================
+// EMAIL OTP VERIFICATION (Registration Step 1)
+// ==========================================
+let isEmailVerified = false;
+
+function initEmailOtp() {
+    const emailInput = document.getElementById("email") as HTMLInputElement | null;
+    const sendBtn = document.getElementById("sendOtpBtn") as HTMLButtonElement | null;
+    const verifyBtn = document.getElementById("verifyOtpBtn") as HTMLButtonElement | null;
+    const otpInputGroup = document.getElementById("otpInputGroup");
+    const otpInput = document.getElementById("emailOtpInput") as HTMLInputElement | null;
+    const statusMsg = document.getElementById("otpStatusMsg");
+    if (!emailInput || !sendBtn || !verifyBtn || !otpInputGroup || !otpInput || !statusMsg) return;
+
+    const SEND_LABEL = `<i data-lucide="send" style="width:14px;height:14px;"></i><span>Send Verification Code</span>`;
+    const RESEND_LABEL = `<i data-lucide="refresh-cw" style="width:14px;height:14px;"></i><span>Resend Code</span>`;
+
+    const showStatus = (msg: string, isError: boolean) => {
+        statusMsg.textContent = msg;
+        statusMsg.style.color = isError ? "var(--danger)" : "var(--success)";
+        statusMsg.style.display = "block";
+    };
+
+    const resetOtpState = () => {
+        isEmailVerified = false;
+        otpInputGroup.style.display = "none";
+        verifyBtn.style.display = "none";
+        sendBtn.style.display = "inline-flex";
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = SEND_LABEL;
+        if ((window as any).lucide) (window as any).lucide.createIcons();
+        statusMsg.style.display = "none";
+        otpInput.value = "";
+        emailInput.readOnly = false;
+    };
+
+    emailInput.addEventListener("input", resetOtpState);
+
+    sendBtn.addEventListener("click", async () => {
+        const email = emailInput.value.trim();
+        if (!email || !emailInput.checkValidity()) {
+            emailInput.reportValidity();
+            return;
+        }
+        sendBtn.disabled = true;
+        sendBtn.innerHTML = `<span class="loader-spinner"></span> Sending...`;
+        try {
+            await ApiService.post("/auth/send-otp", { email });
+            showStatus("Verification code sent! Check your inbox (and spam folder).", false);
+            otpInputGroup.style.display = "flex";
+            verifyBtn.style.display = "inline-flex";
+            sendBtn.innerHTML = RESEND_LABEL;
+            sendBtn.disabled = false;
+            if ((window as any).lucide) (window as any).lucide.createIcons();
+            otpInput.focus();
+        } catch (err: any) {
+            showStatus(err.message || "Failed to send verification code.", true);
+            sendBtn.innerHTML = SEND_LABEL;
+            sendBtn.disabled = false;
+            if ((window as any).lucide) (window as any).lucide.createIcons();
+        }
+    });
+
+    verifyBtn.addEventListener("click", async () => {
+        const email = emailInput.value.trim();
+        const otp = otpInput.value.trim();
+        if (otp.length !== 6) {
+            showStatus("Enter the 6-digit code sent to your email.", true);
+            return;
+        }
+        verifyBtn.disabled = true;
+        try {
+            await ApiService.post("/auth/verify-otp", { email, otp });
+            isEmailVerified = true;
+            showStatus("✓ Email verified successfully!", false);
+            emailInput.readOnly = true;
+            otpInputGroup.style.display = "none";
+            verifyBtn.style.display = "none";
+            sendBtn.style.display = "none";
+        } catch (err: any) {
+            showStatus(err.message || "Incorrect or expired code.", true);
+        } finally {
+            verifyBtn.disabled = false;
+        }
+    });
+}
+
+// ==========================================
 // PORTAL INITS
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
@@ -1366,6 +1722,8 @@ document.addEventListener("DOMContentLoaded", () => {
         initTabs();
         initRegistrationStepper();
         initPasswordHint();
+        initEmailOtp();
+        initIdCardExport();
         showStep(1, false);
     }
 

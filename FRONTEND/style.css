@@ -750,7 +750,8 @@ html.dark .hero-section {
     padding: 38px;
     box-shadow: var(--shadow-md);
     max-width: 800px;
-    margin: 0 auto;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .form-step {
@@ -954,14 +955,14 @@ html.dark .hero-section {
 .member-id-card-wrap {
     background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #1e1b4b 100%);
     border-radius: var(--radius-xl);
-    padding: 30px;
+    padding: 34px 36px;
     color: #ffffff;
-    box-shadow: 0 18px 36px -8px rgba(30, 27, 75, 0.5);
+    box-shadow: 0 20px 44px -10px rgba(30, 27, 75, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.18);
     position: relative;
     overflow: hidden;
-    max-width: 600px;
-    margin: 0 auto 30px;
+    max-width: 760px;
+    margin: 0 auto 32px;
 }
 
 .member-id-card-wrap::before {
@@ -972,6 +973,17 @@ html.dark .hero-section {
     width: 300px;
     height: 300px;
     background: radial-gradient(circle, rgba(217, 119, 6, 0.2) 0%, transparent 70%);
+    pointer-events: none;
+}
+
+.member-id-card-wrap::after {
+    content: "";
+    position: absolute;
+    bottom: -40%;
+    left: -15%;
+    width: 260px;
+    height: 260px;
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, transparent 70%);
     pointer-events: none;
 }
 
@@ -986,17 +998,22 @@ html.dark .hero-section {
 
 .member-id-barcode {
     height: 32px;
-    background: repeating-linear-gradient(90deg, #fff 0px, #fff 2px, transparent 2px, transparent 4px, #fff 4px, #fff 7px, transparent 7px, transparent 9px);
     width: 150px;
     opacity: 0.85;
     border-radius: 2px;
 }
 
+.member-id-barcode svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .profile-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px;
-    margin-bottom: 24px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
 }
 
 .profile-kpi-card {
@@ -1005,14 +1022,40 @@ html.dark .hero-section {
     border-radius: var(--radius-md);
     padding: 18px;
     box-shadow: var(--shadow-sm);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: all var(--transition-normal);
+}
+
+.profile-kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: rgba(79, 70, 229, 0.3);
+}
+
+.profile-kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 20px;
+}
+
+.profile-kpi-icon i {
+    width: 21px;
+    height: 21px;
 }
 
 .profile-kpi-val {
     font-family: var(--font-heading);
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 800;
     color: var(--primary);
-    margin-top: 4px;
+    margin-top: 2px;
 }
 
 .profile-kpi-lbl {
@@ -1023,18 +1066,50 @@ html.dark .hero-section {
     letter-spacing: 0.04em;
 }
 
+.profile-section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.profile-section-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-light);
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.profile-section-icon i {
+    width: 18px;
+    height: 18px;
+}
+
 .profile-details-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 14px;
-    margin-bottom: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
 }
 
 .profile-detail-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 14px;
+    border-radius: var(--radius-md);
+    padding: 16px;
+    transition: all var(--transition-fast);
+}
+
+.profile-detail-card:hover {
+    border-color: rgba(79, 70, 229, 0.28);
+    box-shadow: var(--shadow-sm);
 }
 
 .profile-detail-card label {
@@ -1042,14 +1117,16 @@ html.dark .hero-section {
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-subtle);
+    letter-spacing: 0.05em;
     display: block;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 .profile-detail-card p {
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 600;
     color: var(--text-main);
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
@@ -1216,6 +1293,16 @@ html.dark .hero-section {
     text-transform: uppercase;
     color: var(--text-subtle);
     padding: 10px 10px 4px;
+}
+
+.admin-sidebar-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-light);
 }
 
 .admin-nav a {
@@ -1452,6 +1539,54 @@ html.dark .hero-section {
     color: var(--text-subtle);
 }
 
+/* WhatsApp Floating Action Button */
+.whatsapp-fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 58px;
+    height: 58px;
+    background: #25D366;
+    color: #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 18px rgba(37, 211, 102, 0.45);
+    z-index: 900;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    text-decoration: none;
+    /* Clip hit-testing to the visible circle — a square bounding box here would
+       otherwise silently block clicks on whatever page content (e.g. a
+       full-width submit button) happens to sit in its corner. */
+    clip-path: circle(50%);
+}
+
+.whatsapp-fab:hover {
+    transform: scale(1.08);
+    box-shadow: 0 8px 24px rgba(37, 211, 102, 0.55);
+    color: #ffffff;
+}
+
+.whatsapp-fab svg {
+    width: 30px;
+    height: 30px;
+    fill: currentColor;
+}
+
+@media (max-width: 480px) {
+    .whatsapp-fab {
+        width: 46px;
+        height: 46px;
+        bottom: 14px;
+        right: 14px;
+    }
+    .whatsapp-fab svg {
+        width: 24px;
+        height: 24px;
+    }
+}
+
 /* Loader */
 .loader-spinner {
     display: inline-block;
@@ -1600,6 +1735,14 @@ html.dark .hero-section {
         grid-template-columns: 1fr;
         gap: 24px;
     }
+    .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .main-footer {
+        padding-bottom: 76px;
+    }
     .admin-layout {
         flex-direction: column;
     }
@@ -1612,6 +1755,19 @@ html.dark .hero-section {
     .admin-nav {
         flex-direction: row;
         flex-wrap: wrap;
+        gap: 8px;
+    }
+    .admin-nav a {
+        flex: 1 1 auto;
+        justify-content: center;
+        background: var(--bg-subtle);
+    }
+    .admin-nav-label {
+        width: 100%;
+        margin-top: 6px;
+    }
+    .admin-sidebar-footer {
+        margin-top: 16px;
     }
     .admin-toolbar {
         flex-direction: column;
@@ -1648,5 +1804,34 @@ html.dark .hero-section {
     }
     .stepper-actions button {
         width: 100%;
+    }
+}
+
+/* ==========================================================================
+   Print — "Save/Print ID Card" prints only the digital member ID card,
+   not the whole profile page.
+   ========================================================================== */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    .member-id-card-wrap,
+    .member-id-card-wrap * {
+        visibility: visible;
+    }
+    .member-id-card-wrap {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        box-shadow: none;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+    }
+    .member-id-card-wrap::before,
+    .member-id-card-wrap::after {
+        display: none;
     }
 }

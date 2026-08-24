@@ -22,7 +22,7 @@
 <body>
 
     <!-- ==================== LOGIN VIEW ==================== -->
-    <div id="login-view" style="display:flex; align-items:center; justify-content:center; min-height:100vh; background:var(--bg-color);">
+    <div id="login-view" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; min-height:100vh; background:var(--bg-color);">
         <form id="adminLoginForm" class="card-box" style="width:100%; max-width:400px; position:relative;">
             <div style="text-align:center; margin-bottom:28px;">
                 <div style="width:60px;height:60px;background:linear-gradient(135deg,var(--primary),#4f46e5);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
@@ -49,6 +49,9 @@
                 Sign In to Dashboard
             </button>
         </form>
+        <footer style="font-size:12.5px;color:var(--text-subtle);text-align:center;">
+            © 2026 New Life Fellowship Chennai. <a href="index.html" style="color:var(--primary);font-weight:600;">View Public Site →</a>
+        </footer>
     </div>
 
     <!-- ==================== DASHBOARD VIEW ==================== -->
@@ -175,6 +178,12 @@
                 <p id="rowCount" style="font-size:13px;color:var(--text-muted);margin:0;"></p>
                 <div id="paginationControls" style="display:flex;align-items:center;gap:10px;"></div>
             </div>
+
+            <!-- ==================== FOOTER ==================== -->
+            <footer style="margin-top:40px;padding-top:20px;border-top:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;color:var(--text-subtle);">
+                <span>© 2026 New Life Fellowship Chennai — Admin Console.</span>
+                <a href="index.html" style="color:var(--primary);font-weight:600;">View Public Site →</a>
+            </footer>
         </main>
     </div>
 

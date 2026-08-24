@@ -71,6 +71,8 @@ def init_db():
         db.fellowship_rsvps.create_index("member_id", unique=True)
         db.calendar_events.create_index("event_date")
         db.prayer_requests.create_index("submitted_at")
+        db.otp_verifications.create_index("email", unique=True)
+        db.otp_verifications.create_index("expires_at", expireAfterSeconds=0)
         logger.info("Database indexes ensured successfully.")
     except Exception as e:
         logger.warning(f"Index creation warning (may already exist): {e}")

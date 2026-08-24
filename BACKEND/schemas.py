@@ -152,6 +152,22 @@ class TokenResponseSchema(BaseModel):
     token_type: str = "bearer"
     user: Dict[str, Any]
 
+class SendOtpSchema(BaseModel):
+    email: EmailStr
+
+class VerifyOtpSchema(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
+
+class UpdateProfileSchema(BaseModel):
+    """Self-service profile edit — deliberately a narrow whitelist. Identity
+    fields (name, email, dob, gender), all phone/WhatsApp numbers, and address
+    are mandatory membership details excluded here; changing those requires
+    contacting the church office."""
+    preferred_name: Optional[str] = None
+    occupation: Optional[str] = None
+    emergency_name: Optional[str] = None
+
 class HealthResponseSchema(BaseModel):
     status: str
     database: str
