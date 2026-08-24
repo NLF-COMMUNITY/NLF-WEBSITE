@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NLF Admin Dashboard | New Life Fellowship Chennai</title>
     <meta name="description" content="Administrative console for New Life Fellowship Chennai community management, member directory, prayer requests, and fellowship RSVPs.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="assets/images.png">
+    <link rel="apple-touch-icon" href="assets/images.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -33,8 +36,8 @@
                 <i data-lucide="moon" class="moon-icon"></i>
             </button>
             <div class="form-group">
-                <label for="adminEmail">Admin Email</label>
-                <input type="email" id="adminEmail" required placeholder="admin@nlf.org" autocomplete="email">
+                <label for="adminEmail">Admin Login ID</label>
+                <input type="text" id="adminEmail" required placeholder="Mobile number or email" autocomplete="username">
             </div>
             <div class="form-group mt-3">
                 <label for="adminPassword">Password</label>
@@ -66,6 +69,10 @@
                 <a href="#" id="nav-rsvps">
                     <i data-lucide="utensils" style="width:16px;height:16px;"></i>
                     RSVP Tracker
+                </a>
+                <a href="#" id="nav-events">
+                    <i data-lucide="calendar-days" style="width:16px;height:16px;"></i>
+                    Calendar & Events
                 </a>
                 <a href="#" id="nav-prayers">
                     <i data-lucide="heart" style="width:16px;height:16px;"></i>
@@ -145,6 +152,10 @@
                     <i data-lucide="search" style="width:16px;height:16px;color:var(--text-subtle);"></i>
                     <input type="text" id="adminSearchInput" placeholder="Search by name, email, or contact...">
                 </div>
+                <button class="primary-btn" id="scheduleEventBtn" type="button" style="display:none;">
+                    <i data-lucide="plus" style="width:15px;height:15px;"></i>
+                    <span>Schedule Event</span>
+                </button>
                 <button class="export-btn" id="exportCsvBtn" type="button">
                     <i data-lucide="download" style="width:15px;height:15px;"></i>
                     Export CSV
@@ -159,9 +170,82 @@
                 </table>
             </div>
 
-            <!-- Row count -->
-            <p id="rowCount" style="font-size:13px;color:var(--text-muted);margin-top:12px;"></p>
+            <!-- Row count & Pagination -->
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                <p id="rowCount" style="font-size:13px;color:var(--text-muted);margin:0;"></p>
+                <div id="paginationControls" style="display:flex;align-items:center;gap:10px;"></div>
+            </div>
         </main>
+    </div>
+
+    <!-- MODAL: SCHEDULE CALENDAR EVENT -->
+    <div id="addEventModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="margin-bottom:6px;">Schedule Preaching / Event</h3>
+            <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:20px;">Add a service itinerary or church milestone to the calendar.</p>
+
+            <form id="addEventForm">
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label for="eventTitle">Title / Topic *</label>
+                        <input type="text" id="eventTitle" required placeholder="e.g. Sunday Morning Worship, Communion Service">
+                    </div>
+                    <div class="form-group">
+                        <label for="eventType">Event Type *</label>
+                        <select id="eventType" required>
+                            <option value="preaching_schedule">Preaching Schedule</option>
+                            <option value="event_schedule">Event Schedule</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="eventDate">Date *</label>
+                        <input type="date" id="eventDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="eventPreacher">Preacher Name</label>
+                        <input type="text" id="eventPreacher" placeholder="Pastor / Speaker name">
+                    </div>
+                    <div class="form-group">
+                        <label for="eventWorshipLeader">Worship Leader</label>
+                        <input type="text" id="eventWorshipLeader" placeholder="Leader name">
+                    </div>
+                    <div class="form-group">
+                        <label for="eventGuestPreacher">Guest Preacher (Optional)</label>
+                        <input type="text" id="eventGuestPreacher" placeholder="Guest speaker">
+                    </div>
+                    <div class="form-group">
+                        <label for="eventGuestTestimony">Guest Testimony (Optional)</label>
+                        <input type="text" id="eventGuestTestimony" placeholder="Speaker name">
+                    </div>
+                    <div class="form-group full-width">
+                        <label class="checkbox-label"><input type="checkbox" id="eventCommunion"> 🍞 Communion Service Sunday</label>
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="eventDescription">Description (Optional)</label>
+                        <textarea id="eventDescription" rows="2" placeholder="Additional details or scriptures"></textarea>
+                    </div>
+                </div>
+
+                <div class="stepper-actions mt-4">
+                    <button type="button" id="closeAddEventBtn" class="back-btn">Cancel</button>
+                    <button type="submit" class="primary-btn">Save to Calendar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: MEMBER PROFILE SUMMARY -->
+    <div id="memberProfileModal" class="modal-overlay">
+        <div class="modal-content modal-wide">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+                <h3 style="margin:0;">Member Profile Summary</h3>
+                <button type="button" id="closeMemberProfileBtn" class="back-btn" style="padding:6px 14px;">
+                    <i data-lucide="x" style="width:15px;height:15px;"></i>
+                    <span>Close</span>
+                </button>
+            </div>
+            <div id="memberProfileModalContent"></div>
+        </div>
     </div>
 
     <script type="module" src="/admin.ts"></script>

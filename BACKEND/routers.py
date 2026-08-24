@@ -1,5 +1,6 @@
 # routers.py
 import logging
+import re
 from typing import Dict, Any, List, Optional
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
@@ -22,6 +23,32 @@ from config import settings
 
 logger = logging.getLogger("nlf.routers")
 router = APIRouter()
+
+# ============================================================
+# Admin List Pagination Helpers
+# ============================================================
+
+DEFAULT_PAGE_SIZE = 25
+MAX_PAGE_SIZE = 100
+
+
+def _clamp_pagination(page: int, page_size: int) -> tuple:
+    return max(1, page), max(1, min(page_size, MAX_PAGE_SIZE))
+
+
+def _search_regex(q: str):
+    return {"$regex": re.escape(q.strip()), "$options": "i"}
+
+
+def _paginated_response(items: List[Dict[str, Any]], total: int, page: int, page_size: int) -> Dict[str, Any]:
+    total_pages = max(1, -(-total // page_size)) if page_size else 1
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages
+    }
 
 # ============================================================
 # Auth Utilities & Dependencies
@@ -72,6 +99,42 @@ def verify_admin_token(authorization: Optional[str] = Header(None)) -> Dict[str,
     admin["_id"] = str(admin["_id"])
     admin.pop("password_hash", None)
     return admin
+
+
+def get_current_member(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
+    """Verifies the Bearer token belongs to a registered member and returns their record."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Please sign in."
+        )
+
+    token = authorization.split("Bearer ", 1)[1].strip()
+
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        member_id = payload.get("sub")
+        if not member_id or not ObjectId.is_valid(member_id):
+            raise ValueError("Invalid member id in token payload")
+    except (jwt.PyJWTError, ValueError) as err:
+        logger.warning(f"Member token verification failed: {err}")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session. Please sign in again."
+        )
+
+    db = get_db()
+    member = db.members.find_one({"_id": ObjectId(member_id)})
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Member account not found or session revoked"
+        )
+
+    member["_id"] = str(member["_id"])
+    member["id"] = member["_id"]
+    member.pop("password_hash", None)
+    return member
 
 
 # ============================================================
@@ -153,36 +216,9 @@ def admin_login(payload: AdminLoginSchema):
 
 
 @router.get("/auth/me")
-def get_current_user(email: Optional[str] = None, authorization: Optional[str] = Header(None)):
-    """Retrieves current user details either by JWT token or email query."""
-    db = get_db()
-    user = None
-    
-    # Priority 1: JWT token if present
-    if authorization and authorization.startswith("Bearer "):
-        try:
-            token = authorization.split("Bearer ", 1)[1].strip()
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-            user_id = payload.get("sub")
-            if user_id and ObjectId.is_valid(user_id):
-                user = db.members.find_one({"_id": ObjectId(user_id)})
-        except Exception:
-            pass
-
-    # Priority 2: Fallback to email query parameter
-    if not user and email:
-        user = db.members.find_one({"email": email.strip().lower()})
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-
-    user["_id"] = str(user["_id"])
-    user["id"] = user["_id"]
-    user.pop("password_hash", None)
-    return user
+def get_current_user(current_member: Dict[str, Any] = Depends(get_current_member)):
+    """Retrieves the authenticated member's own profile details."""
+    return current_member
 
 
 # ============================================================
@@ -190,10 +226,28 @@ def get_current_user(email: Optional[str] = None, authorization: Optional[str] =
 # ============================================================
 
 @router.get("/admin/members", dependencies=[Depends(verify_admin_token)])
-def get_all_members():
-    """Lists all registered members for the admin console."""
+def get_all_members(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
+    """Lists registered members for the admin console, paginated and searchable.
+
+    `all=true` bypasses pagination entirely (used only by the admin CSV export,
+    which needs every matching record, not just the current page).
+    """
     db = get_db()
-    members = list(db.members.find({}, {"password_hash": 0}).sort("created_at", -1))
+    query: Dict[str, Any] = {}
+    if q:
+        rx = _search_regex(q)
+        query["$or"] = [{"name": rx}, {"email": rx}, {"contact": rx}, {"occupation": rx}]
+
+    total = db.members.count_documents(query)
+    cursor = db.members.find(query, {"password_hash": 0}).sort("created_at", -1)
+
+    if not all:
+        page, page_size = _clamp_pagination(page, page_size)
+        cursor = cursor.skip((page - 1) * page_size).limit(page_size)
+    else:
+        page, page_size = 1, total or 1
+
+    members = list(cursor)
     for m in members:
         m["_id"] = str(m["_id"])
         m["id"] = m["_id"]
@@ -202,14 +256,16 @@ def get_all_members():
             m["dob"] = m["dob"].isoformat()
         if m.get("created_at") and isinstance(m["created_at"], (datetime, date)):
             m["created_at"] = m["created_at"].isoformat()
-    return members
+
+    return _paginated_response(members, total, page, page_size)
 
 
 @router.get("/admin/rsvps", dependencies=[Depends(verify_admin_token)])
-def get_all_rsvps():
-    """Lists all fellowship lunch RSVPs with associated member details."""
+def get_all_rsvps(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
+    """Lists fellowship lunch RSVPs with associated member details, paginated and searchable."""
     db = get_db()
-    pipeline = [
+
+    base_pipeline = [
         {
             "$lookup": {
                 "from": "members",
@@ -225,15 +281,30 @@ def get_all_rsvps():
                 "guest_1": 1, "guest_2": 1, "guest_3": 1, "guest_4": 1, "guest_family_count": 1,
                 "rsvp_date": 1, "member_name": "$member_info.name", "contact": "$member_info.contact"
             }
-        },
-        {"$sort": {"rsvp_date": -1}}
+        }
     ]
+
+    if q:
+        rx = _search_regex(q)
+        base_pipeline.append({"$match": {"$or": [{"member_name": rx}, {"contact": rx}]}})
+
+    total_result = list(db.fellowship_rsvps.aggregate(base_pipeline + [{"$count": "total"}]))
+    total = total_result[0]["total"] if total_result else 0
+
+    pipeline = base_pipeline + [{"$sort": {"rsvp_date": -1}}]
+    if not all:
+        page, page_size = _clamp_pagination(page, page_size)
+        pipeline += [{"$skip": (page - 1) * page_size}, {"$limit": page_size}]
+    else:
+        page, page_size = 1, total or 1
+
     rsvps = list(db.fellowship_rsvps.aggregate(pipeline))
     for r in rsvps:
         r["_id"] = str(r["_id"])
         if r.get("rsvp_date") and isinstance(r["rsvp_date"], (datetime, date)):
             r["rsvp_date"] = r["rsvp_date"].isoformat()
-    return rsvps
+
+    return _paginated_response(rsvps, total, page, page_size)
 
 
 @router.get("/admin/stats", dependencies=[Depends(verify_admin_token)])
@@ -552,19 +623,12 @@ def get_fellowship_rsvp_report():
     }
 
 
-@router.get("/rsvp/{email}")
-def get_member_rsvp_details(email: str):
-    """Fetches RSVP information and family structure for a specific registered member."""
+@router.get("/rsvp/me")
+def get_member_rsvp_details(current_member: Dict[str, Any] = Depends(get_current_member)):
+    """Fetches RSVP information and family structure for the authenticated member."""
     db = get_db()
-    email_clean = email.strip().lower()
-    member = db.members.find_one({"email": email_clean})
-    if not member:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No member found with this email. Please register first."
-        )
-    
-    member_id = member["_id"]
+    member_id = ObjectId(current_member["_id"])
+    member = current_member
     children_count = len(member.get("children", []))
     
     rsvp = db.fellowship_rsvps.find_one({"member_id": member_id})
@@ -593,18 +657,10 @@ def get_member_rsvp_details(email: str):
 
 
 @router.post("/rsvp")
-def submit_or_update_rsvp(email: str, rsvp: FellowshipRsvpsSchema):
-    """Submits or updates a member's fellowship lunch RSVP."""
+def submit_or_update_rsvp(rsvp: FellowshipRsvpsSchema, current_member: Dict[str, Any] = Depends(get_current_member)):
+    """Submits or updates the authenticated member's own fellowship lunch RSVP."""
     db = get_db()
-    email_clean = email.strip().lower()
-    member = db.members.find_one({"email": email_clean})
-    if not member:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No member found with this email. Please register first."
-        )
-    
-    member_id = member["_id"]
+    member_id = ObjectId(current_member["_id"])
     rsvp_doc = rsvp.model_dump() if hasattr(rsvp, "model_dump") else rsvp.dict()
     rsvp_doc["rsvp_date"] = datetime.now()
     
@@ -643,12 +699,27 @@ def submit_prayer_request(payload: PrayerRequestSchema):
 
 
 @router.get("/admin/prayer-requests", dependencies=[Depends(verify_admin_token)])
-def get_admin_prayer_requests():
-    """Lists all prayer requests for the admin console."""
+def get_admin_prayer_requests(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
+    """Lists prayer requests for the admin console, paginated and searchable."""
     db = get_db()
-    requests = list(db.prayer_requests.find().sort("submitted_at", -1))
+    query: Dict[str, Any] = {}
+    if q:
+        rx = _search_regex(q)
+        query["$or"] = [{"name": rx}, {"request_text": rx}, {"category": rx}]
+
+    total = db.prayer_requests.count_documents(query)
+    cursor = db.prayer_requests.find(query).sort("submitted_at", -1)
+
+    if not all:
+        page, page_size = _clamp_pagination(page, page_size)
+        cursor = cursor.skip((page - 1) * page_size).limit(page_size)
+    else:
+        page, page_size = 1, total or 1
+
+    requests = list(cursor)
     for r in requests:
         r["_id"] = str(r["_id"])
         if r.get("submitted_at") and isinstance(r["submitted_at"], (datetime, date)):
             r["submitted_at"] = r["submitted_at"].isoformat()
-    return requests
+
+    return _paginated_response(requests, total, page, page_size)

@@ -35,8 +35,8 @@ class Settings:
 
     # Admin Defaults (used on first DB initialization if no admin exists)
     DEFAULT_ADMIN_NAME: str = os.getenv("DEFAULT_ADMIN_NAME", "Super Admin")
-    DEFAULT_ADMIN_EMAIL: str = os.getenv("DEFAULT_ADMIN_EMAIL", "admin@nlf.com")
-    DEFAULT_ADMIN_PASSWORD: str = os.getenv("DEFAULT_ADMIN_PASSWORD", "admin123")
+    DEFAULT_ADMIN_EMAIL: str = os.getenv("DEFAULT_ADMIN_EMAIL", "7036289320")
+    DEFAULT_ADMIN_PASSWORD: str = os.getenv("DEFAULT_ADMIN_PASSWORD", "Raj@123")
 
     # Frontend URL & CORS
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:5173")

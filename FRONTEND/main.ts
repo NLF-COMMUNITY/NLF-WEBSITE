@@ -51,7 +51,7 @@ const ApiService = {
                     ...(Auth.getToken() ? { 'Authorization': `Bearer ${Auth.getToken()}` } : {})
                 }
             });
-            if (response.status === 401 && !endpoint.includes("/events") && !endpoint.includes("/rsvp")) {
+            if (response.status === 401 && !endpoint.includes("/events")) {
                 Auth.logout();
             }
             if (!response.ok) {
@@ -221,23 +221,17 @@ async function initDashboardWidgets() {
 }
 
 // ==========================================
-// MEMBER PROFILE TAB DATA LOADER
+// SHARED "SIGN IN REQUIRED" CARD
 // ==========================================
-async function loadUserProfile() {
-    const user = Auth.getUser();
-    const container = document.getElementById("profileDetailsContainer");
-    if (!container) return;
-
-    if (!user) {
-        container.innerHTML = `
-            <div class="card-box" style="max-width:520px;margin:30px auto;text-align:center;padding:44px 32px;">
+function renderSignInRequiredCard(title: string, message: string, iconName: string = "shield-lock"): string {
+    return `
+        <div class="centered-card-wrapper">
+            <div class="card-box" style="max-width:520px;text-align:center;padding:44px 32px;">
                 <div style="width:68px;height:68px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:28px;">
-                    <i data-lucide="shield-lock" style="width:32px;height:32px;"></i>
+                    <i data-lucide="${iconName}" style="width:32px;height:32px;"></i>
                 </div>
-                <h2 style="font-size:24px;font-weight:800;margin-bottom:8px;">Member Profile Access</h2>
-                <p style="font-size:14px;color:var(--text-muted);margin-bottom:28px;line-height:1.6;">
-                    Please sign in using your registered 10-digit mobile number and password to view your digital member ID card, family records, and fellowship attendance.
-                </p>
+                <h2 style="font-size:24px;font-weight:800;margin-bottom:8px;">${title}</h2>
+                <p style="font-size:14px;color:var(--text-muted);margin-bottom:28px;line-height:1.6;">${message}</p>
                 <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
                     <button type="button" onclick="switchTab('login')" class="primary-btn" style="padding:11px 26px;">
                         <i data-lucide="log-in" style="width:16px;height:16px;"></i>
@@ -249,7 +243,23 @@ async function loadUserProfile() {
                     </button>
                 </div>
             </div>
-        `;
+        </div>
+    `;
+}
+
+// ==========================================
+// MEMBER PROFILE TAB DATA LOADER
+// ==========================================
+async function loadUserProfile() {
+    const user = Auth.getUser();
+    const container = document.getElementById("profileDetailsContainer");
+    if (!container) return;
+
+    if (!user) {
+        container.innerHTML = renderSignInRequiredCard(
+            "Member Profile Access",
+            "Please sign in using your registered 10-digit mobile number and password to view your digital member ID card, family records, and fellowship attendance."
+        );
         if ((window as any).lucide) (window as any).lucide.createIcons();
         return;
     }
@@ -262,7 +272,7 @@ async function loadUserProfile() {
     `;
 
     try {
-        const fullData = await ApiService.get(`/auth/me?email=${encodeURIComponent(user.email)}`);
+        const fullData = await ApiService.get("/auth/me");
 
         const memberAge = fullData.dob ? calculateAge(fullData.dob) : null;
         const formattedDob = fullData.dob ? new Date(fullData.dob).toLocaleDateString("en-IN", { month: "long", day: "numeric", year: "numeric" }) : "—";
@@ -502,6 +512,9 @@ function switchTab(tabId: string) {
     if (tabId === "profile") {
         loadUserProfile();
     }
+    if (tabId === "rsvp") {
+        loadRsvpTab();
+    }
 
     if ((window as any).lucide) {
         (window as any).lucide.createIcons();
@@ -513,7 +526,7 @@ async function prefillRegistrationForm() {
     if (!user) return;
 
     try {
-        const data = await ApiService.get(`/auth/me?email=${encodeURIComponent(user.email)}`);
+        const data = await ApiService.get("/auth/me");
         if (data) {
             const nameEl = document.getElementById("name") as HTMLInputElement;
             const emailEl = document.getElementById("email") as HTMLInputElement;
@@ -562,9 +575,9 @@ function initTabs() {
 // ==========================================
 let currentStep = 1;
 
-function showStep(step: number) {
+function showStep(step: number, scroll: boolean = true) {
     currentStep = step;
-    
+
     document.querySelectorAll(".form-step").forEach(el => {
         el.classList.remove("active");
     });
@@ -583,12 +596,14 @@ function showStep(step: number) {
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
     const submitBtn = document.getElementById("submitRegBtn");
-    
+
     if (prevBtn) prevBtn.style.display = step === 1 ? "none" : "inline-flex";
     if (nextBtn) nextBtn.style.display = step === 6 ? "none" : "inline-flex";
     if (submitBtn) submitBtn.style.display = step === 6 ? "inline-flex" : "none";
 
-    window.scrollTo({ top: 120, behavior: 'smooth' });
+    if (scroll) {
+        window.scrollTo({ top: 120, behavior: 'smooth' });
+    }
 }
 
 function validateStep(step: number): boolean {
@@ -1097,102 +1112,88 @@ document.getElementById("calNextMonth")?.addEventListener("click", () => {
     renderDaysGrid();
 });
 
-const eventModal = document.getElementById("addEventModal");
-document.getElementById("openAddEventBtn")?.addEventListener("click", () => {
-    if (eventModal) eventModal.classList.add("active");
-});
-
-document.getElementById("closeAddEventBtn")?.addEventListener("click", () => {
-    if (eventModal) eventModal.classList.remove("active");
-});
-
-document.getElementById("addEventForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const title = (document.getElementById("eventTitle") as HTMLInputElement).value;
-    const type = (document.getElementById("eventType") as HTMLSelectElement).value;
-    const date = (document.getElementById("eventDate") as HTMLInputElement).value;
-    const preacher = (document.getElementById("eventPreacher") as HTMLInputElement).value;
-    const leader = (document.getElementById("eventWorshipLeader") as HTMLInputElement).value;
-    const desc = (document.getElementById("eventDescription") as HTMLTextAreaElement).value;
-
-    const payload = {
-        title,
-        description: desc || null,
-        event_type: type,
-        event_date: date,
-        worship_leader: leader || null,
-        preacher: preacher || null,
-        communion: false
-    };
-
-    try {
-        await ApiService.post("/events", payload);
-        if (eventModal) eventModal.classList.remove("active");
-        showSuccessModal("Event Scheduled!", "The event schedule has been posted to the church calendar.");
-        (document.getElementById("addEventForm") as HTMLFormElement | null)?.reset();
-        await initCalendar();
-    } catch (err: any) {
-        alert("Failed to create event: " + err.message);
-    }
-});
-
 // ==========================================
-// FELLOWSHIP RSVP
+// FELLOWSHIP RSVP TAB (Authenticated — own record only)
 // ==========================================
-let activeRsvpMemberEmail = "";
+async function loadRsvpTab() {
+    const container = document.getElementById("rsvpTabContainer");
+    if (!container) return;
+    const user = Auth.getUser();
 
-document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
-    const emailInput = document.getElementById("rsvpSearchEmail") as HTMLInputElement;
-    const statusDiv = document.getElementById("rsvpSearchStatus");
-    const rsvpForm = document.getElementById("rsvpForm");
-    const formTitle = document.getElementById("rsvpFormTitle");
-    if (!emailInput || !statusDiv || !rsvpForm) return;
-
-    statusDiv.style.color = "var(--primary)";
-    statusDiv.textContent = "Searching for registration record...";
-    rsvpForm.style.display = "none";
-
-    const email = emailInput.value.trim();
-    if (!email) {
-        statusDiv.style.color = "var(--danger)";
-        statusDiv.textContent = "Please specify a valid email address.";
+    if (!user) {
+        container.innerHTML = renderSignInRequiredCard(
+            "Sign In to RSVP",
+            "Please sign in with your registered mobile number and password to manage your fellowship lunch RSVP."
+        );
+        if ((window as any).lucide) (window as any).lucide.createIcons();
         return;
     }
 
+    container.innerHTML = `
+        <div class="card-box">
+            <h3 class="step-title">Fellowship Lunch RSVP</h3>
+            <p style="margin-bottom:20px;">Manage and update your family's headcount for this Sunday's fellowship lunch.</p>
+            <div id="rsvpLoadStatus" style="font-size:13.5px;color:var(--text-muted);">Loading your RSVP record...</div>
+            <form id="rsvpForm" style="display:none;" class="mt-4">
+                <div class="spiritual-box">
+                    <h4 id="rsvpFormTitle">RSVP Attendees</h4>
+                    <div class="checkbox-grid mt-3">
+                        <label class="checkbox-label"><input type="checkbox" id="rsvp_person"> Self</label>
+                        <label class="checkbox-label" id="rsvp_spouse_lbl" style="display:none;"><input type="checkbox" id="rsvp_spouse"> Spouse</label>
+                        <label class="checkbox-label" id="rsvp_child1_lbl" style="display:none;"><input type="checkbox" id="rsvp_child1"> Child 1</label>
+                        <label class="checkbox-label" id="rsvp_child2_lbl" style="display:none;"><input type="checkbox" id="rsvp_child2"> Child 2</label>
+                        <label class="checkbox-label" id="rsvp_child3_lbl" style="display:none;"><input type="checkbox" id="rsvp_child3"> Child 3</label>
+                    </div>
+                </div>
+
+                <div class="spiritual-box mt-3">
+                    <h4>Guests & Additional Family</h4>
+                    <div class="checkbox-grid mt-2">
+                        <label class="checkbox-label"><input type="checkbox" id="rsvp_g1"> Guest 1</label>
+                        <label class="checkbox-label"><input type="checkbox" id="rsvp_g2"> Guest 2</label>
+                        <label class="checkbox-label"><input type="checkbox" id="rsvp_g3"> Guest 3</label>
+                        <label class="checkbox-label"><input type="checkbox" id="rsvp_g4"> Guest 4</label>
+                    </div>
+                    <div class="form-group mt-3" style="max-width:280px;">
+                        <label for="rsvp_gfamily">Guest Family Size Count</label>
+                        <input type="number" id="rsvp_gfamily" min="0" placeholder="e.g. 3">
+                    </div>
+                </div>
+
+                <button type="submit" id="submitRsvpBtn" class="primary-btn mt-4" style="width:100%;">
+                    <i data-lucide="check" style="width:16px;height:16px;"></i>
+                    <span>Save Fellowship Lunch RSVP</span>
+                </button>
+            </form>
+        </div>
+    `;
+    if ((window as any).lucide) (window as any).lucide.createIcons();
+
+    const statusDiv = document.getElementById("rsvpLoadStatus");
+    const rsvpForm = document.getElementById("rsvpForm") as HTMLFormElement;
+    const formTitle = document.getElementById("rsvpFormTitle");
+
     try {
-        const rsvpDetails = await ApiService.get(`/rsvp/${encodeURIComponent(email)}`);
-        
-        activeRsvpMemberEmail = email;
-        statusDiv.style.color = "var(--success)";
-        statusDiv.textContent = `Record loaded for ${rsvpDetails.name}.`;
-        
+        const rsvpDetails = await ApiService.get("/rsvp/me");
+
+        if (statusDiv) statusDiv.style.display = "none";
         if (formTitle) formTitle.textContent = `RSVP Settings for ${rsvpDetails.name}`;
         rsvpForm.style.display = "block";
 
         const spouseLbl = document.getElementById("rsvp_spouse_lbl");
         const spouseCheck = document.getElementById("rsvp_spouse") as HTMLInputElement;
-        if (spouseLbl && spouseCheck) {
-            if (rsvpDetails.has_spouse) {
-                spouseLbl.style.display = "flex";
-                spouseCheck.checked = rsvpDetails.rsvp?.spouse || false;
-            } else {
-                spouseLbl.style.display = "none";
-                spouseCheck.checked = false;
-            }
+        if (spouseLbl && spouseCheck && rsvpDetails.has_spouse) {
+            spouseLbl.style.display = "flex";
+            spouseCheck.checked = rsvpDetails.rsvp?.spouse || false;
         }
 
         const kidsCount = rsvpDetails.children_count || 0;
         for (let i = 1; i <= 3; i++) {
             const childLbl = document.getElementById(`rsvp_child${i}_lbl`);
             const childCheck = document.getElementById(`rsvp_child${i}`) as HTMLInputElement;
-            if (childLbl && childCheck) {
-                if (i <= kidsCount) {
-                    childLbl.style.display = "flex";
-                    childCheck.checked = rsvpDetails.rsvp?.[`child_${i}`] || false;
-                } else {
-                    childLbl.style.display = "none";
-                    childCheck.checked = false;
-                }
+            if (childLbl && childCheck && i <= kidsCount) {
+                childLbl.style.display = "flex";
+                childCheck.checked = rsvpDetails.rsvp?.[`child_${i}`] || false;
             }
         }
 
@@ -1201,45 +1202,46 @@ document.getElementById("loadRsvpBtn")?.addEventListener("click", async () => {
         (document.getElementById("rsvp_g2") as HTMLInputElement).checked = rsvpDetails.rsvp?.guest_2 || false;
         (document.getElementById("rsvp_g3") as HTMLInputElement).checked = rsvpDetails.rsvp?.guest_3 || false;
         (document.getElementById("rsvp_g4") as HTMLInputElement).checked = rsvpDetails.rsvp?.guest_4 || false;
-        (document.getElementById("rsvp_gfamily") as HTMLInputElement).value = rsvpDetails.rsvp?.guest_family_count || "0";
-
+        (document.getElementById("rsvp_gfamily") as HTMLInputElement).value = String(rsvpDetails.rsvp?.guest_family_count || 0);
     } catch (err: any) {
-        statusDiv.style.color = "var(--danger)";
-        statusDiv.textContent = err.message || "Member not found. Please register first.";
+        if (statusDiv) {
+            statusDiv.style.color = "var(--danger)";
+            statusDiv.textContent = err.message || "Failed to load your RSVP record.";
+        }
+        return;
     }
-});
 
-document.getElementById("rsvpForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!activeRsvpMemberEmail) return;
+    rsvpForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
 
-    const getChecked = (id: string): boolean => (document.getElementById(id) as HTMLInputElement)?.checked || false;
-    const guestFamily = parseInt((document.getElementById("rsvp_gfamily") as HTMLInputElement).value, 10) || 0;
+        const getChecked = (id: string): boolean => (document.getElementById(id) as HTMLInputElement)?.checked || false;
+        const guestFamily = parseInt((document.getElementById("rsvp_gfamily") as HTMLInputElement).value, 10) || 0;
 
-    const payload: FellowshipRsvps = {
-        person: getChecked("rsvp_person"),
-        spouse: getChecked("rsvp_spouse"),
-        child_1: getChecked("rsvp_child1"),
-        child_2: getChecked("rsvp_child2"),
-        child_3: getChecked("rsvp_child3"),
-        guest_1: getChecked("rsvp_g1"),
-        guest_2: getChecked("rsvp_g2"),
-        guest_3: getChecked("rsvp_g3"),
-        guest_4: getChecked("rsvp_g4"),
-        guest_family_count: guestFamily
-    };
+        const payload: FellowshipRsvps = {
+            person: getChecked("rsvp_person"),
+            spouse: getChecked("rsvp_spouse"),
+            child_1: getChecked("rsvp_child1"),
+            child_2: getChecked("rsvp_child2"),
+            child_3: getChecked("rsvp_child3"),
+            guest_1: getChecked("rsvp_g1"),
+            guest_2: getChecked("rsvp_g2"),
+            guest_3: getChecked("rsvp_g3"),
+            guest_4: getChecked("rsvp_g4"),
+            guest_family_count: guestFamily
+        };
 
-    setBtnLoading("submitRsvpBtn", true, "Submit Fellowship RSVP");
+        setBtnLoading("submitRsvpBtn", true, "Save Fellowship Lunch RSVP");
 
-    try {
-        await ApiService.post(`/rsvp?email=${encodeURIComponent(activeRsvpMemberEmail)}`, payload);
-        showSuccessModal("RSVP Updated!", "Your fellowship lunch RSVP headcount has been confirmed.");
-    } catch (err: any) {
-        alert("Failed to submit RSVP: " + err.message);
-    } finally {
-        setBtnLoading("submitRsvpBtn", false, "Submit Fellowship RSVP");
-    }
-});
+        try {
+            await ApiService.post("/rsvp", payload);
+            showSuccessModal("RSVP Updated!", "Your fellowship lunch RSVP headcount has been confirmed.");
+        } catch (err: any) {
+            alert("Failed to submit RSVP: " + err.message);
+        } finally {
+            setBtnLoading("submitRsvpBtn", false, "Save Fellowship Lunch RSVP");
+        }
+    });
+}
 
 // ==========================================
 // LOGIN & AUTH
@@ -1289,17 +1291,82 @@ function updateAuthUI() {
 }
 
 // ==========================================
+// MOBILE NAVIGATION (Hamburger Menu)
+// ==========================================
+function initMobileNav() {
+    const toggle = document.getElementById("navMenuToggle");
+    const links = document.getElementById("navLinks");
+    if (!toggle || !links) return;
+
+    const closeMenu = () => {
+        toggle.classList.remove("active");
+        links.classList.remove("mobile-open");
+    };
+
+    toggle.addEventListener("click", () => {
+        toggle.classList.toggle("active");
+        links.classList.toggle("mobile-open");
+    });
+
+    links.querySelectorAll(".nav-link").forEach(link => {
+        link.addEventListener("click", closeMenu);
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!links.classList.contains("mobile-open")) return;
+        const target = e.target as Node;
+        if (!links.contains(target) && !toggle.contains(target)) {
+            closeMenu();
+        }
+    });
+}
+
+// ==========================================
+// REGISTRATION PASSWORD HINT TOOLTIP
+// ==========================================
+function initPasswordHint() {
+    const pwInput = document.getElementById("reg_password") as HTMLInputElement | null;
+    const hint = document.getElementById("regPasswordHint");
+    if (!pwInput || !hint) return;
+
+    const hintText = hint.querySelector("span");
+    if (!hintText) return;
+
+    const updateHintState = () => {
+        const len = pwInput.value.length;
+        if (len >= 8) {
+            hint.classList.add("valid");
+            hintText.innerHTML = `✓ Great! Your password meets the <strong>8 character</strong> minimum.`;
+        } else {
+            hint.classList.remove("valid");
+            hintText.innerHTML = `Password must be at least <strong>8 characters</strong> long. (${len}/8)`;
+        }
+    };
+
+    pwInput.addEventListener("focus", () => {
+        updateHintState();
+        hint.classList.add("visible");
+    });
+    pwInput.addEventListener("input", updateHintState);
+    pwInput.addEventListener("blur", () => {
+        hint.classList.remove("visible");
+    });
+}
+
+// ==========================================
 // PORTAL INITS
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
     updateAuthUI();
     initDashboardWidgets();
+    initMobileNav();
 
     const isPortal = document.querySelector(".stepper-progress") || document.querySelector(".portal-wrapper");
     if (isPortal) {
         initTabs();
         initRegistrationStepper();
-        showStep(1);
+        initPasswordHint();
+        showStep(1, false);
     }
 
     const themeBtn = document.getElementById("theme-toggle");

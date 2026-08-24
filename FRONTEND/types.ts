@@ -191,3 +191,11 @@ export interface RsvpReportResponse {
   };
   total_rsvp_forms: number;
 }
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}

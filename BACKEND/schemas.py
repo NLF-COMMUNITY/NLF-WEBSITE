@@ -91,7 +91,7 @@ class RegistrationPayload(BaseModel):
     name: str
     preferred_name: Optional[str] = None
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=8)
     contact: str = Field(..., pattern=r"^\d{10}$")
     phone_2: Optional[str] = Field(None, pattern=r"^\d{10}$")
     whatsapp: Optional[str] = Field(None, pattern=r"^\d{10}$")
@@ -144,7 +144,7 @@ class MemberLoginSchema(BaseModel):
     password: str
 
 class AdminLoginSchema(BaseModel):
-    email: EmailStr
+    email: str = Field(..., description="Admin login ID (mobile number or email)")
     password: str
 
 class TokenResponseSchema(BaseModel):

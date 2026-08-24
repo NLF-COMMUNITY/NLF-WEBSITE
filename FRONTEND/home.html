@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NLF Member Hub | New Life Fellowship Chennai</title>
     <meta name="description" content="NLF Member Hub — Manage your membership profile, submit fellowship lunch RSVPs, access preaching calendars, and register family members.">
+    <link rel="icon" type="image/png" href="assets/images.png">
+    <link rel="apple-touch-icon" href="assets/images.png">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="NLF Member Hub | New Life Fellowship Chennai">
+    <meta property="og:description" content="Manage your membership profile, submit fellowship lunch RSVPs, and access preaching calendars.">
+    <meta property="og:image" content="https://nlf-chennai.vercel.app/assets/images.png">
+    <meta property="og:url" content="https://nlf-chennai.vercel.app/home.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="NLF Member Hub">
+    <meta name="twitter:description" content="Manage your membership profile, RSVPs, and church calendar.">
+    <meta name="twitter:image" content="https://nlf-chennai.vercel.app/assets/images.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -114,9 +125,13 @@
                                 <label for="email">Email Address *</label>
                                 <input type="email" id="email" required placeholder="name@example.com">
                             </div>
-                            <div class="form-group">
+                            <div class="form-group password-field-group">
                                 <label for="reg_password">Account Password *</label>
-                                <input type="password" id="reg_password" required minlength="6" placeholder="Create password">
+                                <input type="password" id="reg_password" required minlength="8" placeholder="Create password (min. 8 characters)" autocomplete="new-password">
+                                <div class="password-hint-tooltip" id="regPasswordHint">
+                                    <i data-lucide="lock" style="width:13px;height:13px;flex-shrink:0;"></i>
+                                    <span>Password must be at least <strong>8 characters</strong> long.</span>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="contact">Primary Mobile *</label>
@@ -421,66 +436,12 @@
                         <h4 id="selectedEventDate" style="margin-bottom:8px;">Events for Selected Date</h4>
                         <div id="selectedEventsList"></div>
                     </div>
-
-                    <div class="text-center mt-4">
-                        <button type="button" id="openAddEventBtn" class="secondary-btn">
-                            <i data-lucide="plus" style="width:15px;height:15px;"></i>
-                            <span>Schedule Service / Event</span>
-                        </button>
-                    </div>
                 </div>
             </section>
 
             <!-- ==================== TAB 3: FELLOWSHIP RSVP ==================== -->
             <section id="tab-content-rsvp" class="portal-tab-content" style="display:none;">
-                <div class="card-box">
-                    <h3 class="step-title">Fellowship Lunch RSVP</h3>
-                    <p style="margin-bottom:20px;">Manage and update your family's headcount for this Sunday's fellowship lunch.</p>
-
-                    <div class="form-group">
-                        <label for="rsvpSearchEmail">Enter Your Registered Email *</label>
-                        <div style="display:flex;gap:10px;">
-                            <input type="email" id="rsvpSearchEmail" placeholder="e.g. name@example.com" style="flex:1;">
-                            <button type="button" id="loadRsvpBtn" class="primary-btn">
-                                <i data-lucide="search" style="width:15px;height:15px;"></i>
-                                <span>Find Record</span>
-                            </button>
-                        </div>
-                    </div>
-                    <div id="rsvpSearchStatus" class="mt-2" style="font-size:13.5px;font-weight:600;"></div>
-
-                    <form id="rsvpForm" style="display:none;" class="mt-4">
-                        <div class="spiritual-box">
-                            <h4 id="rsvpFormTitle">RSVP Attendees</h4>
-                            <div class="checkbox-grid mt-3">
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_person"> Self</label>
-                                <label class="checkbox-label" id="rsvp_spouse_lbl" style="display:none;"><input type="checkbox" id="rsvp_spouse"> Spouse</label>
-                                <label class="checkbox-label" id="rsvp_child1_lbl" style="display:none;"><input type="checkbox" id="rsvp_child1"> Child 1</label>
-                                <label class="checkbox-label" id="rsvp_child2_lbl" style="display:none;"><input type="checkbox" id="rsvp_child2"> Child 2</label>
-                                <label class="checkbox-label" id="rsvp_child3_lbl" style="display:none;"><input type="checkbox" id="rsvp_child3"> Child 3</label>
-                            </div>
-                        </div>
-
-                        <div class="spiritual-box mt-3">
-                            <h4>Guests & Additional Family</h4>
-                            <div class="checkbox-grid mt-2">
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g1"> Guest 1</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g2"> Guest 2</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g3"> Guest 3</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g4"> Guest 4</label>
-                            </div>
-                            <div class="form-group mt-3" style="max-width:280px;">
-                                <label for="rsvp_gfamily">Guest Family Size Count</label>
-                                <input type="number" id="rsvp_gfamily" min="0" placeholder="e.g. 3">
-                            </div>
-                        </div>
-
-                        <button type="submit" id="submitRsvpBtn" class="primary-btn mt-4" style="width:100%;">
-                            <i data-lucide="check" style="width:16px;height:16px;"></i>
-                            <span>Save Fellowship Lunch RSVP</span>
-                        </button>
-                    </form>
-                </div>
+                <div id="rsvpTabContainer"></div>
             </section>
 
             <!-- ==================== TAB 4: MEMBER PROFILE ==================== -->
@@ -490,91 +451,37 @@
 
             <!-- ==================== TAB 5: LOGIN ==================== -->
             <section id="tab-content-login" class="portal-tab-content" style="display:none;">
-                <div class="card-box" style="max-width:440px;">
-                    <div class="form-header">
-                        <h2>Member Sign In</h2>
-                        <p>Access your profile using your registered mobile number and password.</p>
-                    </div>
+                <div class="centered-card-wrapper">
+                    <div class="card-box" style="max-width:440px;">
+                        <div class="form-header">
+                            <h2>Member Sign In</h2>
+                            <p>Access your profile using your registered mobile number and password.</p>
+                        </div>
 
-                    <form id="loginForm">
-                        <div class="form-group">
-                            <label for="loginContact">Mobile Number *</label>
-                            <input type="tel" id="loginContact" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit registered number">
-                        </div>
-                        <div class="form-group mt-3">
-                            <label for="loginPass">Password *</label>
-                            <input type="password" id="loginPass" required placeholder="••••••••">
-                        </div>
-                        <div id="loginError" class="mt-2" style="color:var(--danger);font-size:13px;display:none;"></div>
-                        <button type="submit" class="primary-btn mt-4" style="width:100%;">
-                            <i data-lucide="log-in" style="width:15px;height:15px;"></i>
-                            <span>Sign In to Profile</span>
-                        </button>
-                        <p class="text-center mt-3" style="font-size:13.5px;">
-                            New member? <a href="#" id="goToRegisterLink" style="color:var(--primary);font-weight:700;">Register here →</a>
-                        </p>
-                    </form>
+                        <form id="loginForm">
+                            <div class="form-group">
+                                <label for="loginContact">Mobile Number *</label>
+                                <input type="tel" id="loginContact" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit registered number">
+                            </div>
+                            <div class="form-group mt-3">
+                                <label for="loginPass">Password *</label>
+                                <input type="password" id="loginPass" required placeholder="••••••••">
+                            </div>
+                            <div id="loginError" class="mt-2" style="color:var(--danger);font-size:13px;display:none;"></div>
+                            <button type="submit" class="primary-btn mt-4" style="width:100%;">
+                                <i data-lucide="log-in" style="width:15px;height:15px;"></i>
+                                <span>Sign In to Profile</span>
+                            </button>
+                            <p class="text-center mt-3" style="font-size:13.5px;">
+                                New member? <a href="#" id="goToRegisterLink" style="color:var(--primary);font-weight:700;">Register here →</a>
+                            </p>
+                        </form>
+                    </div>
                 </div>
             </section>
 
         </div>
     </main>
-
-    <!-- MODAL: ADD CALENDAR EVENT -->
-    <div id="addEventModal" class="modal-overlay">
-        <div class="modal-content">
-            <h3 style="margin-bottom:6px;">Schedule Preaching / Event</h3>
-            <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:20px;">Add a service itinerary or church milestone to the calendar.</p>
-            
-            <form id="addEventForm">
-                <div class="form-grid">
-                    <div class="form-group full-width">
-                        <label for="eventTitle">Title / Topic *</label>
-                        <input type="text" id="eventTitle" required placeholder="e.g. Sunday Morning Worship, Communion Service">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventType">Event Type *</label>
-                        <select id="eventType" required>
-                            <option value="preaching_schedule">Preaching Schedule</option>
-                            <option value="event_schedule">Event Schedule</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="eventDate">Date *</label>
-                        <input type="date" id="eventDate" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="eventPreacher">Preacher Name</label>
-                        <input type="text" id="eventPreacher" placeholder="Pastor / Speaker name">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventWorshipLeader">Worship Leader</label>
-                        <input type="text" id="eventWorshipLeader" placeholder="Leader name">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventGuestPreacher">Guest Preacher (Optional)</label>
-                        <input type="text" id="eventGuestPreacher" placeholder="Guest speaker">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventGuestTestimony">Guest Testimony (Optional)</label>
-                        <input type="text" id="eventGuestTestimony" placeholder="Speaker name">
-                    </div>
-                    <div class="form-group full-width">
-                        <label class="checkbox-label"><input type="checkbox" id="eventCommunion"> 🍞 Communion Service Sunday</label>
-                    </div>
-                    <div class="form-group full-width">
-                        <label for="eventDescription">Description (Optional)</label>
-                        <textarea id="eventDescription" rows="2" placeholder="Additional details or scriptures"></textarea>
-                    </div>
-                </div>
-
-                <div class="stepper-actions mt-4">
-                    <button type="button" id="closeAddEventBtn" class="back-btn">Cancel</button>
-                    <button type="submit" class="primary-btn">Save to Calendar</button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <!-- MODAL: SUCCESS -->
     <div id="successModal" class="modal-overlay">
