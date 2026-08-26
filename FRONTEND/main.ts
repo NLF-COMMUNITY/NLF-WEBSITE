@@ -1141,7 +1141,8 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
 
     try {
         await ApiService.post("/register", payload);
-        showSuccessModal("Welcome to NLF!", "Your church member registration has been successfully recorded. Join our WhatsApp group to stay connected with the community.", true);
+        showSuccessModal("Welcome to NLF!", "Your church member registration has been successfully recorded. Please sign in below to access your profile.", true);
+        const registeredContact = payload.contact;
         (document.getElementById("registrationForm") as HTMLFormElement | null)?.reset();
         const childCont = document.getElementById("childrenContainer");
         if (childCont) childCont.innerHTML = "";
@@ -1157,6 +1158,9 @@ document.getElementById("registrationForm")?.addEventListener("submit", async (e
             if ((window as any).lucide) (window as any).lucide.createIcons();
         }
         showStep(1);
+        switchTab("login");
+        const loginContactInput = document.getElementById("loginContact") as HTMLInputElement | null;
+        if (loginContactInput) loginContactInput.value = registeredContact;
     } catch (err: any) {
         alert("Registration Error: " + err.message);
     } finally {
