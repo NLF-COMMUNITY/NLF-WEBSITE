@@ -20,7 +20,7 @@ class Settings:
         "MONGO_URI",
         "mongodb://localhost:27017"
     )
-    DB_NAME: str = os.getenv("DB_NAME", "nlf_community")
+    DB_NAME: str = os.getenv("DB_NAME", "nlf-chennai")
     MONGO_MAX_POOL_SIZE: int = int(os.getenv("MONGO_MAX_POOL_SIZE", "50"))
     MONGO_MIN_POOL_SIZE: int = int(os.getenv("MONGO_MIN_POOL_SIZE", "10"))
     MONGO_TIMEOUT_MS: int = int(os.getenv("MONGO_TIMEOUT_MS", "30000"))

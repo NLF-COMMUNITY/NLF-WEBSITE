@@ -754,6 +754,131 @@ html.dark .hero-section {
     margin-right: auto;
 }
 
+/* ==========================================================================
+   Login Card
+   ========================================================================== */
+.login-shell {
+    min-height: calc(100vh - var(--nav-height) - 120px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 20px;
+    background: radial-gradient(circle at 50% 0%, var(--primary-light) 0%, transparent 60%);
+}
+
+.login-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    padding: 40px 38px 30px;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    overflow: hidden;
+}
+
+.login-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--primary-gradient);
+}
+
+.login-card-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-md);
+    background: var(--primary-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px;
+    padding: 9px;
+}
+
+.login-card-badge img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.login-card-header {
+    text-align: center;
+    margin-bottom: 26px;
+}
+
+.login-card-header h2 {
+    font-family: var(--font-heading);
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    color: var(--text-main);
+}
+
+.login-card-header p {
+    color: var(--text-muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.input-with-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.input-with-icon .input-icon {
+    position: absolute;
+    left: 14px;
+    width: 16px;
+    height: 16px;
+    color: var(--text-subtle);
+    pointer-events: none;
+}
+
+.input-with-icon input {
+    padding-left: 40px !important;
+}
+
+.input-with-icon.has-toggle input {
+    padding-right: 40px !important;
+}
+
+.input-with-icon .input-icon-btn {
+    position: absolute;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: var(--text-subtle);
+    cursor: pointer;
+    padding: 6px;
+    border-radius: var(--radius-xs);
+    transition: color var(--transition-fast);
+}
+
+.input-with-icon .input-icon-btn:hover {
+    color: var(--primary);
+}
+
+.login-trust-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-light);
+    color: var(--text-subtle);
+    font-size: 12px;
+}
+
 .form-step {
     display: none;
 }

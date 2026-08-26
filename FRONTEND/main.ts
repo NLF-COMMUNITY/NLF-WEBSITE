@@ -1425,6 +1425,16 @@ async function loadRsvpTab() {
 // ==========================================
 // LOGIN & AUTH
 // ==========================================
+document.getElementById("toggleLoginPass")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const passInput = document.getElementById("loginPass") as HTMLInputElement;
+    const showing = passInput.type === "text";
+    passInput.type = showing ? "password" : "text";
+    btn.innerHTML = `<i data-lucide="${showing ? "eye" : "eye-off"}" style="width:16px;height:16px;"></i>`;
+    btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+    if ((window as any).lucide) (window as any).lucide.createIcons();
+});
+
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const contact = (document.getElementById("loginContact") as HTMLInputElement).value.trim();
