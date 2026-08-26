@@ -45,6 +45,19 @@ def _search_regex(q: str):
     return {"$regex": re.escape(q.strip()), "$options": "i"}
 
 
+def _get_utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _normalize_dt(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
+
 def _paginated_response(items: List[Dict[str, Any]], total: int, page: int, page_size: int) -> Dict[str, Any]:
     total_pages = max(1, -(-total // page_size)) if page_size else 1
     return {
@@ -410,29 +423,32 @@ def send_registration_otp(payload: SendOtpSchema):
             detail="This email is already registered. Please sign in instead."
         )
 
+    now_utc = _get_utc_now()
     existing = db.otp_verifications.find_one({"email": email_clean})
     if existing and existing.get("created_at"):
-        elapsed = (datetime.now() - existing["created_at"]).total_seconds()
-        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Please wait {int(OTP_RESEND_COOLDOWN_SECONDS - elapsed)}s before requesting another code."
-            )
+        created_at = _normalize_dt(existing.get("created_at"))
+        if created_at:
+            elapsed = (now_utc - created_at).total_seconds()
+            if 0 <= elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Please wait {int(OTP_RESEND_COOLDOWN_SECONDS - elapsed)}s before requesting another code."
+                )
 
     otp_code = f"{secrets.randbelow(1_000_000):06d}"
     db.otp_verifications.update_one(
         {"email": email_clean},
         {"$set": {
             "otp_hash": pwd_context.hash(otp_code),
-            "expires_at": datetime.now() + timedelta(minutes=settings.OTP_EXPIRE_MINUTES),
+            "expires_at": now_utc + timedelta(minutes=settings.OTP_EXPIRE_MINUTES),
             "attempts": 0,
             "verified": False,
-            "created_at": datetime.now()
+            "created_at": now_utc
         }},
         upsert=True
     )
 
-    sent = send_email(
+    sent, email_err = send_email(
         email_clean,
         "Your NLF Chennai Verification Code",
         f"Your New Life Fellowship Chennai email verification code is: {otp_code}\n\n"
@@ -440,10 +456,10 @@ def send_registration_otp(payload: SendOtpSchema):
         "If you didn't request this, you can safely ignore this email."
     )
     if not sent:
-        logger.error(f"OTP email delivery failed or SMTP unconfigured for {email_clean}")
+        logger.warning(f"OTP email delivery failed for {email_clean}: {email_err}. OTP: {otp_code}")
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Unable to send verification email right now. Please try again shortly."
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Unable to send verification email: {email_err}. Please check your Gmail App Password and SMTP settings in Vercel."
         )
 
     return {"status": "success", "message": "Verification code sent to your email."}
@@ -465,7 +481,9 @@ def verify_registration_otp(payload: VerifyOtpSchema):
     if record.get("verified"):
         return {"status": "success", "message": "Email already verified."}
 
-    if datetime.now() > record["expires_at"]:
+    now_utc = _get_utc_now()
+    expires_at = _normalize_dt(record.get("expires_at"))
+    if expires_at and now_utc > expires_at:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This code has expired. Please request a new one."

@@ -59,7 +59,8 @@ class Settings:
             "http://localhost:3000",
             "http://127.0.0.1:3000",
             "https://nlf-chennai.vercel.app",
-            "https://nlf-website-frontend.vercel.app"
+            "https://nlf-website-frontend.vercel.app",
+            "https://nlf-website.vercel.app"
         ]
         if configured:
             extra = [o.strip() for o in configured.split(",") if o.strip()]
