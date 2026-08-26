@@ -497,7 +497,11 @@ def verify_registration_otp(payload: VerifyOtpSchema):
         db.otp_verifications.update_one({"email": email_clean}, {"$inc": {"attempts": 1}})
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect verification code.")
 
-    db.otp_verifications.update_one({"email": email_clean}, {"$set": {"verified": True}})
+    # registration form - register_member deletes it explicitly on success.
+    db.otp_verifications.update_one(
+        {"email": email_clean},
+        {"$set": {"verified": True}, "$unset": {"expires_at": ""}}
+    )
     return {"status": "success", "message": "Email verified successfully."}
 
 
