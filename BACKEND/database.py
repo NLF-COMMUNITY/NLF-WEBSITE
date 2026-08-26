@@ -1,6 +1,12 @@
 # database.py
 import logging
+import re
+from datetime import datetime, date
+from typing import Any
+from urllib.parse import quote_plus, unquote
+
 from pymongo import MongoClient
+from bson import ObjectId
 import bcrypt
 from config import settings
 
@@ -27,14 +33,64 @@ class BcryptPwdContext:
 
 pwd_context = BcryptPwdContext()
 
+def serialize_bson_doc(doc: Any) -> Any:
+    """Recursively converts BSON / MongoDB document fields (ObjectId, datetime, date) to JSON-serializable types."""
+    if doc is None:
+        return None
+    if isinstance(doc, dict):
+        cleaned = {}
+        for key, val in doc.items():
+            if key == "_id" or key == "id":
+                cleaned[key] = str(val)
+            else:
+                cleaned[key] = serialize_bson_doc(val)
+        if "_id" in cleaned and "id" not in cleaned:
+            cleaned["id"] = cleaned["_id"]
+        return cleaned
+    elif isinstance(doc, list):
+        return [serialize_bson_doc(item) for item in doc]
+    elif isinstance(doc, ObjectId):
+        return str(doc)
+    elif isinstance(doc, (datetime, date)):
+        return doc.isoformat()
+    return doc
+
+def sanitize_mongo_uri(uri: str) -> str:
+    """Escapes special characters in MONGO_URI credentials as required by RFC 3986."""
+    if not uri:
+        return uri
+    prefix_match = re.match(r"^(mongodb(?:\+srv)?://)(.+)$", uri)
+    if not prefix_match:
+        return uri
+    prefix, body = prefix_match.groups()
+    
+    # Find the last '@' before '/' or '?'
+    split_pos = min([pos for pos in [body.find('/'), body.find('?')] if pos != -1], default=len(body))
+    auth_section = body[:split_pos]
+    rest_section = body[split_pos:]
+    
+    at_idx = auth_section.rfind('@')
+    if at_idx != -1 and ':' in auth_section[:at_idx]:
+        user_pass = auth_section[:at_idx]
+        host_part = auth_section[at_idx + 1:]
+        colon_idx = user_pass.find(':')
+        user = user_pass[:colon_idx]
+        password = user_pass[colon_idx + 1:]
+        
+        clean_user = quote_plus(unquote(user))
+        clean_pass = quote_plus(unquote(password))
+        return f"{prefix}{clean_user}:{clean_pass}@{host_part}{rest_section}"
+    return uri
+
 # Singleton MongoClient instance with connection pooling and timeouts
 _client = None
 
 def get_client() -> MongoClient:
     global _client
     if _client is None:
+        clean_uri = sanitize_mongo_uri(settings.MONGO_URI)
         _client = MongoClient(
-            settings.MONGO_URI,
+            clean_uri,
             maxPoolSize=settings.MONGO_MAX_POOL_SIZE,
             minPoolSize=settings.MONGO_MIN_POOL_SIZE,
             serverSelectionTimeoutMS=settings.MONGO_TIMEOUT_MS,

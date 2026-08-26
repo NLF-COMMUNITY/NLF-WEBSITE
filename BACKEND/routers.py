@@ -10,7 +10,7 @@ from pymongo.errors import DuplicateKeyError
 
 from fastapi import APIRouter, HTTPException, status, Header, Depends
 
-from database import get_db, pwd_context, check_db_health
+from database import get_db, pwd_context, check_db_health, serialize_bson_doc
 from email_service import send_email
 from schemas import (
     RegistrationPayload,
@@ -198,13 +198,12 @@ def login(payload: MemberLoginSchema):
     
     user_id_str = str(user["_id"])
     user.pop("password_hash", None)
-    user["_id"] = user_id_str
-    user["id"] = user_id_str
+    clean_user = serialize_bson_doc(user)
     
     return {
         "access_token": create_access_token(user_id_str, role="member"),
         "token_type": "bearer",
-        "user": user
+        "user": clean_user
     }
 
 
@@ -223,13 +222,12 @@ def admin_login(payload: AdminLoginSchema):
     
     admin_id_str = str(admin["_id"])
     admin.pop("password_hash", None)
-    admin["_id"] = admin_id_str
-    admin["id"] = admin_id_str
+    clean_admin = serialize_bson_doc(admin)
     
     return {
         "access_token": create_access_token(admin_id_str, role="admin"),
         "token_type": "bearer",
-        "user": admin
+        "user": clean_admin
     }
 
 

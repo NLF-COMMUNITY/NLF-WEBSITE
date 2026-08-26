@@ -1427,13 +1427,19 @@ async function loadRsvpTab() {
 // ==========================================
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const contact = (document.getElementById("loginContact") as HTMLInputElement).value;
+    const contact = (document.getElementById("loginContact") as HTMLInputElement).value.trim();
     const password = (document.getElementById("loginPass") as HTMLInputElement).value;
     const loginError = document.getElementById("loginError");
+    const submitBtn = (e.target as HTMLFormElement).querySelector('button[type="submit"]') as HTMLButtonElement;
 
     if (loginError) {
         loginError.style.display = "none";
         loginError.textContent = "";
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="loader-spinner"></span> Signing in...`;
     }
 
     try {
@@ -1445,9 +1451,15 @@ document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
     } catch (err: any) {
         if (loginError) {
             loginError.style.display = "block";
-            loginError.textContent = err.message || "Invalid mobile number or password.";
+            loginError.textContent = err.message || "Invalid mobile number/email or password.";
         } else {
             alert("Login failed: " + err.message);
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = `<i data-lucide="log-in" style="width:15px;height:15px;"></i> <span>Sign In to Profile</span>`;
+            if ((window as any).lucide) (window as any).lucide.createIcons();
         }
     }
 });

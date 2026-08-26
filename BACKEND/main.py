@@ -43,12 +43,11 @@ async def lifespan(app: FastAPI):
         init_db()
         logger.info("Database and indexes initialized successfully.")
     except Exception as e:
+        # Never let a DB init hiccup crash the whole ASGI app/lambda on startup -
+        # that takes down every route (even ones that don't touch the DB) until
+        # the next deploy. Individual requests that need the DB already get a
+        # clean 500 via the generic exception handler below.
         logger.critical(f"Database initialization failed: {e}", exc_info=True)
-        if settings.ENVIRONMENT == "production":
-            # Don't crash immediately in serverless/cloud environments, allow retrying on incoming requests
-            pass
-        else:
-            raise
 
     yield
 
