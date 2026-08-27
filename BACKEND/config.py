@@ -65,7 +65,6 @@ class Settings:
         if configured:
             extra = [o.strip() for o in configured.split(",") if o.strip()]
             origins.extend(extra)
-        # Deduplicate while preserving order
         return list(dict.fromkeys(origins))
 
 

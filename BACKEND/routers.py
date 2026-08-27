@@ -1,4 +1,4 @@
-# routers.py
+# Import Necessary Libraries and modules
 import logging
 import re
 import secrets
@@ -7,9 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
 import jwt
 from pymongo.errors import DuplicateKeyError
-
 from fastapi import APIRouter, HTTPException, status, Header, Depends
-
 from database import get_db, pwd_context, check_db_health, serialize_bson_doc
 from email_service import send_email
 from schemas import (
@@ -29,26 +27,24 @@ from config import settings
 logger = logging.getLogger("nlf.routers")
 router = APIRouter()
 
-# ============================================================
-# Admin List Pagination Helpers
-# ============================================================
-
+# Pagination Helper
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
 
-
+# Function to clamp the pagination
 def _clamp_pagination(page: int, page_size: int) -> tuple:
     return max(1, page), max(1, min(page_size, MAX_PAGE_SIZE))
 
-
+# Function to create the regex for search
 def _search_regex(q: str):
     return {"$regex": re.escape(q.strip()), "$options": "i"}
 
 
+# Function to get the UTC now
 def _get_utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
-
+# Function to normalize the datetime
 def _normalize_dt(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
@@ -56,8 +52,7 @@ def _normalize_dt(dt: Optional[datetime]) -> Optional[datetime]:
         return dt.astimezone(timezone.utc).replace(tzinfo=None)
     return dt
 
-
-
+# Function to create a paginated response
 def _paginated_response(items: List[Dict[str, Any]], total: int, page: int, page_size: int) -> Dict[str, Any]:
     total_pages = max(1, -(-total // page_size)) if page_size else 1
     return {
@@ -68,10 +63,7 @@ def _paginated_response(items: List[Dict[str, Any]], total: int, page: int, page
         "total_pages": total_pages
     }
 
-# ============================================================
-# Auth Utilities & Dependencies
-# ============================================================
-
+# Function to create access token
 def create_access_token(subject: str, role: str = "member") -> str:
     """Generates a signed JWT access token with expiration."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -83,7 +75,7 @@ def create_access_token(subject: str, role: str = "member") -> str:
     }
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
-
+# Function to verify the admin token
 def verify_admin_token(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
     """Verifies that the incoming request contains a valid Admin Bearer token."""
     if not authorization or not authorization.startswith("Bearer "):
@@ -118,7 +110,7 @@ def verify_admin_token(authorization: Optional[str] = Header(None)) -> Dict[str,
     admin.pop("password_hash", None)
     return admin
 
-
+# Function to verify the member token
 def get_current_member(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
     """Verifies the Bearer token belongs to a registered member and returns their record."""
     if not authorization or not authorization.startswith("Bearer "):
@@ -154,11 +146,7 @@ def get_current_member(authorization: Optional[str] = Header(None)) -> Dict[str,
     member.pop("password_hash", None)
     return member
 
-
-# ============================================================
 # Health Check Endpoint
-# ============================================================
-
 @router.get("/health", response_model=HealthResponseSchema)
 def health_check():
     """Health check endpoint to monitor API and database status."""
@@ -170,11 +158,7 @@ def health_check():
         version="1.0.0"
     )
 
-
-# ============================================================
-# Authentication Endpoints
-# ============================================================
-
+# Login Endpoint
 @router.post("/auth/login")
 def login(payload: MemberLoginSchema):
     """Authenticates a church member by contact number or email."""
@@ -207,6 +191,7 @@ def login(payload: MemberLoginSchema):
     }
 
 
+# Admin Login Endpoint
 @router.post("/auth/admin/login")
 def admin_login(payload: AdminLoginSchema):
     """Authenticates an administrator."""
@@ -230,21 +215,17 @@ def admin_login(payload: AdminLoginSchema):
         "user": clean_admin
     }
 
-
+# Auth Me Endpoint
 @router.get("/auth/me")
 def get_current_user(current_member: Dict[str, Any] = Depends(get_current_member)):
     """Retrieves the authenticated member's own profile details."""
     return current_member
 
 
+# Update Profile Endpoint
 @router.patch("/auth/me")
 def update_my_profile(payload: UpdateProfileSchema, current_member: Dict[str, Any] = Depends(get_current_member)):
-    """Lets the authenticated member edit a small whitelist of their own details.
-
-    Phone/WhatsApp numbers, address, and other mandatory membership fields are
-    deliberately not accepted here — UpdateProfileSchema only exposes
-    preferred_name, occupation, and emergency_name.
-    """
+    """Updates the authenticated member's profile information."""
     db = get_db()
     updates = payload.model_dump(exclude_unset=True)
 
@@ -260,17 +241,12 @@ def update_my_profile(payload: UpdateProfileSchema, current_member: Dict[str, An
     updated.pop("password_hash", None)
     return updated
 
-
-# ============================================================
 # Admin Management Endpoints
-# ============================================================
-
+# All Members Endpoint
 @router.get("/admin/members", dependencies=[Depends(verify_admin_token)])
 def get_all_members(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
-    """Lists registered members for the admin console, paginated and searchable.
-
-    `all=true` bypasses pagination entirely (used only by the admin CSV export,
-    which needs every matching record, not just the current page).
+    """
+    Retrieves all registered members for the admin console, paginated and searchable.
     """
     db = get_db()
     query: Dict[str, Any] = {}
@@ -300,6 +276,7 @@ def get_all_members(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Option
     return _paginated_response(members, total, page, page_size)
 
 
+# All RSVPs Endpoint
 @router.get("/admin/rsvps", dependencies=[Depends(verify_admin_token)])
 def get_all_rsvps(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
     """Lists fellowship lunch RSVPs with associated member details, paginated and searchable."""
@@ -347,6 +324,7 @@ def get_all_rsvps(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional
     return _paginated_response(rsvps, total, page, page_size)
 
 
+# Admin Stats Endpoint
 @router.get("/admin/stats", dependencies=[Depends(verify_admin_token)])
 def get_admin_stats():
     """Returns summary statistics for the admin dashboard."""
@@ -401,11 +379,7 @@ def get_admin_stats():
         "todays_celebrations": todays_celebrations
     }
 
-
-# ============================================================
 # Email OTP Verification (used during registration)
-# ============================================================
-
 OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_MAX_ATTEMPTS = 5
 
@@ -462,7 +436,7 @@ def send_registration_otp(payload: SendOtpSchema):
 
     return {"status": "success", "message": "Verification code sent to your email."}
 
-
+# Email Verification Endpoint
 @router.post("/auth/verify-otp")
 def verify_registration_otp(payload: VerifyOtpSchema):
     """Verifies a 6-digit email verification code sent via /auth/send-otp."""
@@ -505,10 +479,7 @@ def verify_registration_otp(payload: VerifyOtpSchema):
     return {"status": "success", "message": "Email verified successfully."}
 
 
-# ============================================================
-# Member Registration Endpoints
-# ============================================================
-
+# Member Registration Endpoint
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_member(payload: RegistrationPayload):
     """Registers a new church member with family, spiritual, and RSVP details."""
@@ -632,11 +603,7 @@ def register_member(payload: RegistrationPayload):
         "member_id": str(member_id)
     }
 
-
-# ============================================================
 # Events & Calendar Endpoints
-# ============================================================
-
 @router.get("/events")
 def get_all_events():
     """Retrieves all upcoming church schedule events, member birthdays, and anniversaries."""
@@ -719,10 +686,7 @@ def create_custom_event(event: CalendarEventSchema, _admin: Dict[str, Any] = Dep
     return {"status": "success", "message": "Event created successfully"}
 
 
-# ============================================================
 # RSVP Endpoints
-# ============================================================
-
 @router.get("/rsvp")
 def get_fellowship_rsvp_report():
     """Aggregates total headcounts and breakdown for Fellowship Lunch."""
@@ -807,7 +771,7 @@ def get_member_rsvp_details(current_member: Dict[str, Any] = Depends(get_current
         "rsvp": rsvp_dict
     }
 
-
+# RSVP Submission/Update Endpoint
 @router.post("/rsvp")
 def submit_or_update_rsvp(rsvp: FellowshipRsvpsSchema, current_member: Dict[str, Any] = Depends(get_current_member)):
     """Submits or updates the authenticated member's own fellowship lunch RSVP."""
@@ -831,10 +795,7 @@ def submit_or_update_rsvp(rsvp: FellowshipRsvpsSchema, current_member: Dict[str,
     return {"status": "success", "message": msg}
 
 
-# ============================================================
 # Prayer Requests Endpoints
-# ============================================================
-
 @router.post("/prayer-requests", status_code=status.HTTP_201_CREATED)
 def submit_prayer_request(payload: PrayerRequestSchema):
     """Submits a confidential or church prayer request."""
@@ -849,7 +810,7 @@ def submit_prayer_request(payload: PrayerRequestSchema):
         "id": str(result.inserted_id)
     }
 
-
+# Function to get all prayer requests for the admin console, paginated and searchable.
 @router.get("/admin/prayer-requests", dependencies=[Depends(verify_admin_token)])
 def get_admin_prayer_requests(page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: Optional[str] = None, all: bool = False):
     """Lists prayer requests for the admin console, paginated and searchable."""

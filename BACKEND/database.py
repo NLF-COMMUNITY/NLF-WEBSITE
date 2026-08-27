@@ -4,7 +4,6 @@ import re
 from datetime import datetime, date
 from typing import Any
 from urllib.parse import quote_plus, unquote
-
 from pymongo import MongoClient
 from bson import ObjectId
 import bcrypt
@@ -14,7 +13,6 @@ logger = logging.getLogger("nlf.database")
 
 class BcryptPwdContext:
     def hash(self, password: str) -> str:
-        # Truncate to 72 bytes if necessary to prevent bcrypt overflow errors
         pw_bytes = str(password).encode('utf-8')[:72]
         salt = bcrypt.gensalt(rounds=12)
         hashed = bcrypt.hashpw(pw_bytes, salt)

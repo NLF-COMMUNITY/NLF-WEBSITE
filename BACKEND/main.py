@@ -1,24 +1,19 @@
-# main.py
+# Import all the necessary modules
 import time
 import logging
 import uvicorn
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
 from config import settings
 from database import init_db
 from routers import router
 
-# ============================================================
-# Structured Logging Setup
-# ============================================================
-
+# Logging Setup
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -26,11 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("nlf.app")
 
-
-# ============================================================
-# Application Lifespan
-# ============================================================
-
+# Application Lifespam checks the db connection and Initialize the Tables in the database
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -43,10 +34,6 @@ async def lifespan(app: FastAPI):
         init_db()
         logger.info("Database and indexes initialized successfully.")
     except Exception as e:
-        # Never let a DB init hiccup crash the whole ASGI app/lambda on startup -
-        # that takes down every route (even ones that don't touch the DB) until
-        # the next deploy. Individual requests that need the DB already get a
-        # clean 500 via the generic exception handler below.
         logger.critical(f"Database initialization failed: {e}", exc_info=True)
 
     yield
@@ -54,10 +41,7 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down NLF Community Platform API...")
 
 
-# ============================================================
-# FastAPI Application
-# ============================================================
-
+# FastAPI Application Configuration
 app = FastAPI(
     title="NLF Community Platform API",
     description="Production-ready REST API for New Life Fellowship (NLF) Community Management, RSVPs, and Schedules.",
@@ -68,10 +52,7 @@ app = FastAPI(
 )
 
 
-# ============================================================
 # Middlewares
-# ============================================================
-
 # 1. GZip Compression
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
@@ -105,10 +86,7 @@ async def security_and_timing_middleware(request: Request, call_next):
     return response
 
 
-# ============================================================
 # Global Exception Handlers
-# ============================================================
-
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     return JSONResponse(
@@ -120,6 +98,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         }
     )
 
+# Function to handle the validation errors
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     errors = []
@@ -137,6 +116,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         }
     )
 
+# Function to handle the unhandled server errors
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unhandled server error on {request.method} {request.url.path}: {exc}", exc_info=True)
@@ -150,16 +130,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     )
 
 
-# ============================================================
 # Routers
-# ============================================================
-
 app.include_router(router, prefix="/api")
-
-
-# ============================================================
-# Root Endpoints
-# ============================================================
 
 @app.get("/")
 def read_root():
@@ -170,11 +142,7 @@ def read_root():
         "health_check": "/api/health"
     }
 
-
-# ============================================================
 # Server Runner
-# ============================================================
-
 if __name__ == "__main__":
     uvicorn.run(
         "main:app",

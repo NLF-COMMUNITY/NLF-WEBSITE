@@ -7,10 +7,7 @@ from config import settings
 
 logger = logging.getLogger("nlf.email")
 
-
 def send_email(to_email: str, subject: str, body: str) -> tuple[bool, str]:
-    """Sends a plain-text email via SMTP. Returns (False, error_msg) instead of
-    raising if SMTP isn't configured or fails, so caller knows exact reason."""
     if not settings.SMTP_USER:
         return False, "SMTP_USER environment variable is empty"
     if not settings.SMTP_PASSWORD:
