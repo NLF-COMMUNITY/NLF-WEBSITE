@@ -5,18 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NLF Member Hub | New Life Fellowship Chennai</title>
     <meta name="description" content="NLF Member Hub — Manage your membership profile, submit fellowship lunch RSVPs, access preaching calendars, and register family members.">
+    <link rel="icon" type="image/png" href="/assets/images-DsYTNMBJ.png">
+    <link rel="apple-touch-icon" href="/assets/images-DsYTNMBJ.png">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="NLF Member Hub | New Life Fellowship Chennai">
+    <meta property="og:description" content="Manage your membership profile, submit fellowship lunch RSVPs, and access preaching calendars.">
+    <meta property="og:image" content="https://nlf-chennai.vercel.app/assets/images.png">
+    <meta property="og:url" content="https://nlf-chennai.vercel.app/home.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="NLF Member Hub">
+    <meta name="twitter:description" content="Manage your membership profile, RSVPs, and church calendar.">
+    <meta name="twitter:image" content="https://nlf-chennai.vercel.app/assets/images.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script>
         const savedTheme = localStorage.getItem("nlf_theme") || "light";
         if (savedTheme === "dark") document.documentElement.classList.add("dark");
         else document.documentElement.classList.remove("dark");
     </script>
-  <script type="module" crossorigin src="/assets/style-B-dGqMRu.js"></script>
-  <script type="module" crossorigin src="/assets/main-a1ZrEm2V.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/style-f5o1Dvfn.css">
+  <script type="module" crossorigin src="/assets/style-XigMEBKE.js"></script>
+  <script type="module" crossorigin src="/assets/main-VRq9xdac.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/style-Cr2klCXF.css">
 </head>
 <body>
 
@@ -112,13 +125,32 @@
                                 <label for="preferred_name">Preferred Name</label>
                                 <input type="text" id="preferred_name" placeholder="How you like to be called">
                             </div>
-                            <div class="form-group">
+                            <div class="form-group full-width" id="emailOtpSection">
                                 <label for="email">Email Address *</label>
                                 <input type="email" id="email" required placeholder="name@example.com">
+                                <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px;">
+                                    <button type="button" id="sendOtpBtn" class="secondary-btn" style="white-space:nowrap;">
+                                        <i data-lucide="send" style="width:14px;height:14px;"></i>
+                                        <span>Send Verification Code</span>
+                                    </button>
+                                    <div class="form-group" id="otpInputGroup" style="display:none;flex:1;min-width:180px;margin:0;">
+                                        <label for="emailOtpInput">6-Digit Code *</label>
+                                        <input type="text" id="emailOtpInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456">
+                                    </div>
+                                    <button type="button" id="verifyOtpBtn" class="primary-btn" style="display:none;white-space:nowrap;">
+                                        <i data-lucide="check-circle" style="width:14px;height:14px;"></i>
+                                        <span>Verify Code</span>
+                                    </button>
+                                </div>
+                                <p id="otpStatusMsg" class="mt-2" style="font-size:13px;font-weight:600;display:none;"></p>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group password-field-group">
                                 <label for="reg_password">Account Password *</label>
-                                <input type="password" id="reg_password" required minlength="6" placeholder="Create password">
+                                <input type="password" id="reg_password" required minlength="8" placeholder="Create password (min. 8 characters)" autocomplete="new-password">
+                                <div class="password-hint-tooltip" id="regPasswordHint">
+                                    <i data-lucide="lock" style="width:13px;height:13px;flex-shrink:0;"></i>
+                                    <span>Password must be at least <strong>8 characters</strong> long.</span>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="contact">Primary Mobile *</label>
@@ -423,66 +455,12 @@
                         <h4 id="selectedEventDate" style="margin-bottom:8px;">Events for Selected Date</h4>
                         <div id="selectedEventsList"></div>
                     </div>
-
-                    <div class="text-center mt-4">
-                        <button type="button" id="openAddEventBtn" class="secondary-btn">
-                            <i data-lucide="plus" style="width:15px;height:15px;"></i>
-                            <span>Schedule Service / Event</span>
-                        </button>
-                    </div>
                 </div>
             </section>
 
             <!-- ==================== TAB 3: FELLOWSHIP RSVP ==================== -->
             <section id="tab-content-rsvp" class="portal-tab-content" style="display:none;">
-                <div class="card-box">
-                    <h3 class="step-title">Fellowship Lunch RSVP</h3>
-                    <p style="margin-bottom:20px;">Manage and update your family's headcount for this Sunday's fellowship lunch.</p>
-
-                    <div class="form-group">
-                        <label for="rsvpSearchEmail">Enter Your Registered Email *</label>
-                        <div style="display:flex;gap:10px;">
-                            <input type="email" id="rsvpSearchEmail" placeholder="e.g. name@example.com" style="flex:1;">
-                            <button type="button" id="loadRsvpBtn" class="primary-btn">
-                                <i data-lucide="search" style="width:15px;height:15px;"></i>
-                                <span>Find Record</span>
-                            </button>
-                        </div>
-                    </div>
-                    <div id="rsvpSearchStatus" class="mt-2" style="font-size:13.5px;font-weight:600;"></div>
-
-                    <form id="rsvpForm" style="display:none;" class="mt-4">
-                        <div class="spiritual-box">
-                            <h4 id="rsvpFormTitle">RSVP Attendees</h4>
-                            <div class="checkbox-grid mt-3">
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_person"> Self</label>
-                                <label class="checkbox-label" id="rsvp_spouse_lbl" style="display:none;"><input type="checkbox" id="rsvp_spouse"> Spouse</label>
-                                <label class="checkbox-label" id="rsvp_child1_lbl" style="display:none;"><input type="checkbox" id="rsvp_child1"> Child 1</label>
-                                <label class="checkbox-label" id="rsvp_child2_lbl" style="display:none;"><input type="checkbox" id="rsvp_child2"> Child 2</label>
-                                <label class="checkbox-label" id="rsvp_child3_lbl" style="display:none;"><input type="checkbox" id="rsvp_child3"> Child 3</label>
-                            </div>
-                        </div>
-
-                        <div class="spiritual-box mt-3">
-                            <h4>Guests & Additional Family</h4>
-                            <div class="checkbox-grid mt-2">
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g1"> Guest 1</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g2"> Guest 2</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g3"> Guest 3</label>
-                                <label class="checkbox-label"><input type="checkbox" id="rsvp_g4"> Guest 4</label>
-                            </div>
-                            <div class="form-group mt-3" style="max-width:280px;">
-                                <label for="rsvp_gfamily">Guest Family Size Count</label>
-                                <input type="number" id="rsvp_gfamily" min="0" placeholder="e.g. 3">
-                            </div>
-                        </div>
-
-                        <button type="submit" id="submitRsvpBtn" class="primary-btn mt-4" style="width:100%;">
-                            <i data-lucide="check" style="width:16px;height:16px;"></i>
-                            <span>Save Fellowship Lunch RSVP</span>
-                        </button>
-                    </form>
-                </div>
+                <div id="rsvpTabContainer"></div>
             </section>
 
             <!-- ==================== TAB 4: MEMBER PROFILE ==================== -->
@@ -492,91 +470,101 @@
 
             <!-- ==================== TAB 5: LOGIN ==================== -->
             <section id="tab-content-login" class="portal-tab-content" style="display:none;">
-                <div class="card-box" style="max-width:440px;">
-                    <div class="form-header">
-                        <h2>Member Sign In</h2>
-                        <p>Access your profile using your registered mobile number and password.</p>
-                    </div>
+                <div class="login-shell">
+                    <div class="login-card">
+                        <div class="login-card-badge">
+                            <img src="/assets/images-DsYTNMBJ.png" alt="NLF Chennai">
+                        </div>
+                        <div class="login-card-header">
+                            <h2>Welcome Back</h2>
+                            <p>Sign in with your registered mobile number or email to access your NLF Chennai profile.</p>
+                        </div>
 
-                    <form id="loginForm">
-                        <div class="form-group">
-                            <label for="loginContact">Mobile Number *</label>
-                            <input type="tel" id="loginContact" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit registered number">
+                        <form id="loginForm" class="login-form">
+                            <div class="form-group">
+                                <label for="loginContact">Mobile Number or Email *</label>
+                                <div class="input-with-icon">
+                                    <i data-lucide="user" class="input-icon"></i>
+                                    <input type="text" id="loginContact" required placeholder="10-digit mobile number or email" autocomplete="username">
+                                </div>
+                            </div>
+                            <div class="form-group mt-3">
+                                <label for="loginPass">Password *</label>
+                                <div class="input-with-icon has-toggle">
+                                    <i data-lucide="lock" class="input-icon"></i>
+                                    <input type="password" id="loginPass" required placeholder="••••••••" autocomplete="current-password">
+                                    <button type="button" id="toggleLoginPass" class="input-icon-btn" aria-label="Show password">
+                                        <i data-lucide="eye" style="width:16px;height:16px;"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="loginError" class="mt-2" style="color:var(--danger);font-size:13px;display:none;"></div>
+                            <button type="submit" class="primary-btn mt-4" style="width:100%;">
+                                <i data-lucide="log-in" style="width:15px;height:15px;"></i>
+                                <span>Sign In to Profile</span>
+                            </button>
+                            <p class="text-center mt-3" style="font-size:13.5px;">
+                                New member? <a href="#" id="goToRegisterLink" style="color:var(--primary);font-weight:700;">Register here →</a>
+                            </p>
+                        </form>
+
+                        <div class="login-trust-line">
+                            <i data-lucide="shield-check" style="width:14px;height:14px;"></i>
+                            <span>Your information is kept private and secure</span>
                         </div>
-                        <div class="form-group mt-3">
-                            <label for="loginPass">Password *</label>
-                            <input type="password" id="loginPass" required placeholder="••••••••">
-                        </div>
-                        <div id="loginError" class="mt-2" style="color:var(--danger);font-size:13px;display:none;"></div>
-                        <button type="submit" class="primary-btn mt-4" style="width:100%;">
-                            <i data-lucide="log-in" style="width:15px;height:15px;"></i>
-                            <span>Sign In to Profile</span>
-                        </button>
-                        <p class="text-center mt-3" style="font-size:13.5px;">
-                            New member? <a href="#" id="goToRegisterLink" style="color:var(--primary);font-weight:700;">Register here →</a>
-                        </p>
-                    </form>
+                    </div>
                 </div>
             </section>
 
         </div>
     </main>
 
-    <!-- MODAL: ADD CALENDAR EVENT -->
-    <div id="addEventModal" class="modal-overlay">
-        <div class="modal-content">
-            <h3 style="margin-bottom:6px;">Schedule Preaching / Event</h3>
-            <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:20px;">Add a service itinerary or church milestone to the calendar.</p>
-            
-            <form id="addEventForm">
-                <div class="form-grid">
-                    <div class="form-group full-width">
-                        <label for="eventTitle">Title / Topic *</label>
-                        <input type="text" id="eventTitle" required placeholder="e.g. Sunday Morning Worship, Communion Service">
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="main-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <div class="brand-logo" style="margin-bottom:14px;">
+                        <img src="/assets/images-DsYTNMBJ.png" alt="NLF Logo">
+                        <span class="brand-text">NLF Chennai</span>
                     </div>
-                    <div class="form-group">
-                        <label for="eventType">Event Type *</label>
-                        <select id="eventType" required>
-                            <option value="preaching_schedule">Preaching Schedule</option>
-                            <option value="event_schedule">Event Schedule</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="eventDate">Date *</label>
-                        <input type="date" id="eventDate" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="eventPreacher">Preacher Name</label>
-                        <input type="text" id="eventPreacher" placeholder="Pastor / Speaker name">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventWorshipLeader">Worship Leader</label>
-                        <input type="text" id="eventWorshipLeader" placeholder="Leader name">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventGuestPreacher">Guest Preacher (Optional)</label>
-                        <input type="text" id="eventGuestPreacher" placeholder="Guest speaker">
-                    </div>
-                    <div class="form-group">
-                        <label for="eventGuestTestimony">Guest Testimony (Optional)</label>
-                        <input type="text" id="eventGuestTestimony" placeholder="Speaker name">
-                    </div>
-                    <div class="form-group full-width">
-                        <label class="checkbox-label"><input type="checkbox" id="eventCommunion"> 🍞 Communion Service Sunday</label>
-                    </div>
-                    <div class="form-group full-width">
-                        <label for="eventDescription">Description (Optional)</label>
-                        <textarea id="eventDescription" rows="2" placeholder="Additional details or scriptures"></textarea>
-                    </div>
+                    <p style="font-size:14px;max-width:300px;">A vibrant, Christ-centered church community gathering in Chennai to worship, serve, and grow together.</p>
                 </div>
 
-                <div class="stepper-actions mt-4">
-                    <button type="button" id="closeAddEventBtn" class="back-btn">Cancel</button>
-                    <button type="submit" class="primary-btn">Save to Calendar</button>
+                <div class="footer-col">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="index.html#services">Service Timings</a></li>
+                        <li><a href="index.html#sermons">Latest Sermons</a></li>
+                        <li><a href="index.html#ministries">Ministries</a></li>
+                    </ul>
                 </div>
-            </form>
+
+                <div class="footer-col">
+                    <h4>Member Hub</h4>
+                    <ul>
+                        <li><a href="home.html?tab=register">Register Membership</a></li>
+                        <li><a href="home.html?tab=rsvp">Fellowship RSVP</a></li>
+                        <li><a href="home.html?tab=login">Member Login</a></li>
+                        <li><a href="admin.html">Admin Center</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Gathering Location</h4>
+                    <p style="font-size:14px;margin-bottom:6px;"><strong>NLF Chennai Gathering Hall</strong></p>
+                    <p style="font-size:13px;color:var(--text-muted);">Chennai, Tamil Nadu, India</p>
+                    <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">Sundays at 9:30 AM IST</p>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <div>© 2026 New Life Fellowship Chennai. All rights reserved.</div>
+                <div>To God be all the glory.</div>
+            </div>
         </div>
-    </div>
+    </footer>
 
     <!-- MODAL: SUCCESS -->
     <div id="successModal" class="modal-overlay">
@@ -584,9 +572,41 @@
             <div style="font-size:44px;margin-bottom:12px;">🎉</div>
             <h3 id="modalTitle">Success!</h3>
             <p id="modalMessage" style="margin:8px 0 24px;"></p>
-            <button type="button" id="modalCloseBtn" class="primary-btn" style="margin:0 auto;">Close</button>
+            <a href="https://chat.whatsapp.com/Er0JkWnXysH5GrlnFZ2GMn" target="_blank" rel="noopener" id="modalWhatsappBtn" class="primary-btn mb-3" style="width:100%;background:#25D366;box-shadow:0 4px 14px rgba(37,211,102,0.35);display:none;">
+                <i data-lucide="message-circle" style="width:16px;height:16px;"></i>
+                <span>Join Our WhatsApp Group</span>
+            </a>
+            <button type="button" id="modalCloseBtn" class="secondary-btn" style="margin:0 auto;">Close</button>
         </div>
     </div>
+
+    <!-- MODAL: EXPORT ID CARD FORMAT -->
+    <div id="exportFormatModal" class="modal-overlay">
+        <div class="modal-content text-center">
+            <h3 style="margin-bottom:6px;">Save Your Member ID Card</h3>
+            <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:24px;">Choose a format to download — just the ID card, in full color.</p>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" id="exportAsJpgBtn" class="primary-btn" style="flex:1;min-width:150px;">
+                    <i data-lucide="image" style="width:16px;height:16px;"></i>
+                    <span>Save as JPG</span>
+                </button>
+                <button type="button" id="exportAsPdfBtn" class="secondary-btn" style="flex:1;min-width:150px;">
+                    <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+                    <span>Save as PDF</span>
+                </button>
+            </div>
+            <p id="exportFormatStatus" class="mt-3" style="font-size:13px;font-weight:600;display:none;"></p>
+            <button type="button" id="closeExportFormatBtn" class="back-btn mt-4" style="margin:16px auto 0;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- WhatsApp Floating Join Button -->
+    <a href="https://chat.whatsapp.com/Er0JkWnXysH5GrlnFZ2GMn" target="_blank" rel="noopener" class="whatsapp-fab" aria-label="Join our WhatsApp Group">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.149-.15.35-.396.523-.594.174-.198.232-.34.348-.566.116-.226.058-.42-.042-.567-.099-.148-.699-1.68-.96-2.29-.259-.61-.53-.532-.727-.542-.198-.01-.428-.012-.65-.012-.24 0-.51.098-.784.386-.274.288-1.05.996-1.05 2.43 0 1.436 1.058 2.822 1.207 3.02.149.198 2.03 3.084 4.94 4.202 2.912 1.118 2.912.746 3.437.7.524-.05 1.758-.719 2.006-1.416.248-.696.248-1.293.174-1.416-.074-.124-.273-.198-.57-.347z"/>
+            <path d="M12.017 2C6.499 2 2 6.5 2 12.017c0 2.099.607 4.056 1.688 5.717L2 22l4.377-1.665c1.628.882 3.478 1.38 5.64 1.38 5.518 0 10.017-4.499 10.017-10.017C22.034 6.5 17.535 2 12.017 2zm0 18.033c-1.888 0-3.66-.516-5.185-1.415l-.372-.222-3.037 1.155.85-3.052-.223-.394A8.036 8.036 0 0 1 3.983 12.02c0-4.436 3.612-8.048 8.034-8.048 4.421 0 8.033 3.612 8.033 8.034 0 4.42-3.612 8.027-8.033 8.027z"/>
+        </svg>
+    </a>
 
     <script>lucide.createIcons();</script>
 </body>

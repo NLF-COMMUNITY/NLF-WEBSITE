@@ -1,9 +1,14 @@
 # schemas.py
-from pydantic import BaseModel, EmailStr, Field
-from typing import List, Optional, Any, Dict
 from datetime import date, datetime
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-class SpiritualDetailsSchema(BaseModel):
+
+class NLFBaseModel(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class SpiritualDetailsSchema(NLFBaseModel):
     accepted_jesus: bool = False
     salvation_year: Optional[int] = None
     salvation_place: Optional[str] = None
@@ -15,7 +20,8 @@ class SpiritualDetailsSchema(BaseModel):
     previous_church: Optional[str] = None
     faith_journey: Optional[str] = None
 
-class SpouseDetailsSchema(BaseModel):
+
+class SpouseDetailsSchema(NLFBaseModel):
     name: str
     dob: date
     anniversary: date
@@ -31,7 +37,8 @@ class SpouseDetailsSchema(BaseModel):
     baptism_church: Optional[str] = None
     baptism_pastor: Optional[str] = None
 
-class ChildDetailsSchema(BaseModel):
+
+class ChildDetailsSchema(NLFBaseModel):
     name: str
     dob: date
     gender: str
@@ -51,7 +58,8 @@ class ChildDetailsSchema(BaseModel):
     baptism_church: Optional[str] = None
     baptism_pastor: Optional[str] = None
 
-class MinistryInterestsSchema(BaseModel):
+
+class MinistryInterestsSchema(NLFBaseModel):
     gifts_talents: Optional[str] = None
     worship_team: bool = False
     youth_ministry: bool = False
@@ -61,20 +69,23 @@ class MinistryInterestsSchema(BaseModel):
     preaching_teaching: bool = False
     leadership_contact: bool = False
 
-class CommunicationPreferencesSchema(BaseModel):
+
+class CommunicationPreferencesSchema(NLFBaseModel):
     receive_announcements: bool = False
     contact_sms: bool = False
     event_reminders: bool = False
     preferred_channel: Optional[str] = None
 
-class MembershipCommitmentsSchema(BaseModel):
+
+class MembershipCommitmentsSchema(NLFBaseModel):
     agree_guidelines: bool = False
     reviewed_values: bool = False
     code_conduct: bool = False
     speak_leaders: bool = False
     ready_active: bool = False
 
-class FellowshipRsvpsSchema(BaseModel):
+
+class FellowshipRsvpsSchema(NLFBaseModel):
     person: bool = False
     spouse: bool = False
     child_1: bool = False
@@ -87,7 +98,8 @@ class FellowshipRsvpsSchema(BaseModel):
     guest_family_count: int = 0
     rsvp_date: Optional[date] = None
 
-class RegistrationPayload(BaseModel):
+
+class RegistrationPayload(NLFBaseModel):
     name: str
     preferred_name: Optional[str] = None
     email: EmailStr
@@ -111,7 +123,7 @@ class RegistrationPayload(BaseModel):
     emergency_phone: Optional[str] = Field(None, pattern=r"^\d{10}$")
     family_worship_willing: Optional[str] = None
     is_married: bool = False
-    
+
     spouse: Optional[SpouseDetailsSchema] = None
     children: Optional[List[ChildDetailsSchema]] = []
     spiritual: Optional[SpiritualDetailsSchema] = None
@@ -120,7 +132,8 @@ class RegistrationPayload(BaseModel):
     commitment: Optional[MembershipCommitmentsSchema] = None
     rsvp: Optional[FellowshipRsvpsSchema] = None
 
-class CalendarEventSchema(BaseModel):
+
+class CalendarEventSchema(NLFBaseModel):
     title: str
     description: Optional[str] = None
     event_type: str  # 'preaching_schedule' or 'event_schedule'
@@ -131,41 +144,50 @@ class CalendarEventSchema(BaseModel):
     guest_testimony: Optional[str] = None
     communion: bool = False
 
-class PrayerRequestSchema(BaseModel):
+
+class PrayerRequestSchema(NLFBaseModel):
     name: str
     contact: Optional[str] = None
     email: Optional[str] = None
-    category: str = "general" # 'healing', 'family', 'salvation', 'financial', 'general'
+    category: str = "general"  # 'healing', 'family', 'salvation', 'financial', 'general'
     request_text: str
     is_confidential: bool = True
 
-class MemberLoginSchema(BaseModel):
+
+class MemberLoginSchema(NLFBaseModel):
     contact: str = Field(..., description="10-digit mobile number or email")
     password: str
 
-class AdminLoginSchema(BaseModel):
+
+class AdminLoginSchema(NLFBaseModel):
     email: str = Field(..., description="Admin login ID (mobile number or email)")
     password: str
 
-class TokenResponseSchema(BaseModel):
+
+class TokenResponseSchema(NLFBaseModel):
     access_token: str
     token_type: str = "bearer"
     user: Dict[str, Any]
 
-class SendOtpSchema(BaseModel):
+
+class SendOtpSchema(NLFBaseModel):
     email: EmailStr
 
-class VerifyOtpSchema(BaseModel):
+
+class VerifyOtpSchema(NLFBaseModel):
     email: EmailStr
     otp: str = Field(..., min_length=6, max_length=6)
 
-class UpdateProfileSchema(BaseModel):
+
+class UpdateProfileSchema(NLFBaseModel):
     preferred_name: Optional[str] = None
     occupation: Optional[str] = None
     emergency_name: Optional[str] = None
 
-class HealthResponseSchema(BaseModel):
+
+class HealthResponseSchema(NLFBaseModel):
     status: str
     database: str
     timestamp: datetime
     version: str
+

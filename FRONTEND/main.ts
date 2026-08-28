@@ -418,7 +418,8 @@ async function loadUserProfile() {
         const children = fullData.children || [];
         const spiritual = fullData.spiritual_details || {};
         const ministry = fullData.ministry_interests || {};
-        const memberCode = fullData._id ? `NLF-2026-${String(fullData._id).slice(-4).toUpperCase()}` : "NLF-2026-CH01";
+        const rawId = fullData.id || fullData._id;
+        const memberCode = rawId ? `NLF-2026-${String(rawId).padStart(4, '0').slice(-4).toUpperCase()}` : "NLF-2026-CH01";
 
         const activeMinistries: string[] = [];
         if (ministry.worship_team) activeMinistries.push("Worship & Music");

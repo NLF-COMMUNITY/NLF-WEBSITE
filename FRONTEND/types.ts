@@ -123,7 +123,7 @@ export interface RegistrationPayload {
 }
 
 export interface MemberRecord extends RegistrationPayload {
-  _id: string;
+  _id?: string;
   id?: string;
   created_at?: string;
 }

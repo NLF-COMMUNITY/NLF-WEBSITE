@@ -15,8 +15,14 @@ export default defineConfig({
         admin: resolve(__dirname, 'admin.html'),
       },
       output: {
+        chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]',
         manualChunks: (id: string): string | undefined => {
           if (id.includes('node_modules')) {
+            if (id.includes('lucide')) {
+              return 'vendor-icons';
+            }
             return 'vendor';
           }
           return undefined;
@@ -30,3 +36,4 @@ export default defineConfig({
     host: true
   }
 });
+

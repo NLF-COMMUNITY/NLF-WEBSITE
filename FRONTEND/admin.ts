@@ -171,7 +171,8 @@ function renderMemberProfileContent(m: MemberRecord): string {
     const children = m.children || [];
     const spiritual: any = (m as any).spiritual_details || {};
     const ministry: any = (m as any).ministry_interests || {};
-    const memberCode = (m.id || m._id) ? `NLF-2026-${String(m.id || m._id).slice(-4).toUpperCase()}` : "NLF-2026-CH01";
+    const rawId = m.id || m._id;
+    const memberCode = rawId ? `NLF-2026-${String(rawId).padStart(4, '0').slice(-4).toUpperCase()}` : "NLF-2026-CH01";
 
     const activeMinistries: string[] = [];
     if (ministry.worship_team) activeMinistries.push("Worship & Music");
